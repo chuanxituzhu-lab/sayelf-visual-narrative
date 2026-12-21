@@ -16,6 +16,7 @@ import { attachRealtimeEvents, createRealtimeSession, sendRealtimeMessage } from
 const port = Number(process.env.PORT || 4174);
 const host = process.env.HOST || '127.0.0.1';
 const maxBodyBytes = Number(process.env.SAYELF_MAX_BODY_BYTES || 2_000_000);
+const maxMediaUploadBytes = Number(process.env.SAYELF_MAX_MEDIA_UPLOAD_BYTES || 50 * 1024 * 1024);
 const here = dirname(fileURLToPath(import.meta.url));
 const webRoot = join(here, 'web');
 const examplePath = join(here, '..', '..', 'examples', 'single-image', 'input.json');
@@ -33,7 +34,7 @@ const staticFiles = new Map([
 const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && req.url === '/health') {
-      return json(res, 200, { ok: true, service: 'sayelf-visual-narrative', version: '0.4.0' });
+      return json(res, 200, { ok: true, service: 'sayelf-visual-narrative', version: '0.7.0' });
     }
 
     if (req.method === 'GET' && req.url === '/v1/example') {
@@ -58,8 +59,23 @@ const server = http.createServer(async (req, res) => {
       return result ? json(res, 200, result) : json(res, 404, { error: 'media_job_not_found' });
     }
 
+    if (req.method === 'GET' && req.url === '/v1/media/assets') {
+      return json(res, 200, { assets: (await mediaRuntime).listAssets() });
+    }
+
     if (req.method === 'GET' && req.url.startsWith('/v1/media/assets/')) {
       return serveAsset(req, res, await mediaRuntime);
+    }
+
+    if (req.method === 'POST' && new URL(req.url, 'http://127.0.0.1').pathname === '/v1/media/assets') {
+      const requestUrl = new URL(req.url, 'http://127.0.0.1');
+      const data = await readBytes(req, maxMediaUploadBytes);
+      const asset = await (await mediaRuntime).importAsset({
+        data,
+        file_name: requestUrl.searchParams.get('filename'),
+        mime_type: req.headers['content-type']
+      });
+      return json(res, 201, { asset });
     }
 
     if (req.method === 'GET' && req.url.startsWith('/v1/realtime/') && req.url.endsWith('/events')) {
@@ -180,6 +196,21 @@ async function readJson(req, limit) {
   }
   if (!chunks.length) return {};
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+async function readBytes(req, limit) {
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    if (bytes > limit) {
+      const error = new Error('media_upload_too_large');
+      error.code = 'BODY_TOO_LARGE';
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 function sanitizeGeneration(result) {

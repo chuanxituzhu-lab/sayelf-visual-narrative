@@ -118,7 +118,7 @@ rl.on('line', async (line) => {
         return writeResult(message.id, {
           protocolVersion,
           capabilities: { tools: {} },
-          serverInfo: { name: 'sayelf-visual-narrative', version: '0.4.0' }
+          serverInfo: { name: 'sayelf-visual-narrative', version: '0.7.0' }
         });
       case 'tools/list':
         return writeResult(message.id, { tools });

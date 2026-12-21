@@ -18,6 +18,8 @@ let packageEdited = false;
 let lastValidation = null;
 let lastMessage = null;
 let language = 'zh';
+let libraryAssets = [];
+const RESOURCE_STORAGE_KEY = 'sayelf-resource-library-v1';
 
 boot();
 
@@ -34,6 +36,8 @@ async function boot() {
     goToStep(1);
     await loadVisualSkills();
     await loadMediaProviders();
+    await loadAssetLibrary();
+    renderResourceLibrary();
     await loadHarnesses();
     await validate();
   } catch (error) {
@@ -55,12 +59,47 @@ $('#language').addEventListener('click', () => run(async () => {
   renderLanguage();
   if (promptPackage?.imagePrompts?.length || promptPackage?.videoStoryboard) await compile();
 }));
+$('#sidebar-toggle').addEventListener('click', () => {
+  setSidebarCollapsed(!document.body.classList.contains('sidebar-collapsed'));
+});
 $('#mode').addEventListener('change', () => run(async () => { const spec = readSpec(); spec.mode = $('#mode').value; setSpec(spec); clearOutput(); await validate(); }));
-document.querySelectorAll('[data-path], #avoid, #character-type, #image-platform, #scene-mode, #scene-options, #scene-seed, #platform, #duration').forEach((field) => field.addEventListener('input', () => { syncForm(); scheduleAutomation(); }));
-document.querySelectorAll('#character-type, #image-platform, #scene-mode, #platform, #duration').forEach((field) => field.addEventListener('change', () => { syncForm(); scheduleAutomation(); }));
-$('#skill').addEventListener('change', () => { syncForm(); scheduleAutomation(); });
+document.querySelectorAll('[data-path], #avoid, #character-type, #image-platform, #scene-mode, #scene-options, #scene-seed, #platform, #duration').forEach((field) => field.addEventListener('input', () => { syncForm(); scheduleAutomation(); loadFeedback(); }));
+document.querySelectorAll('#character-type, #image-platform, #scene-mode, #platform, #duration').forEach((field) => field.addEventListener('change', () => { syncForm(); scheduleAutomation(); loadFeedback(); }));
+$('#skill').addEventListener('change', () => { syncForm(); scheduleAutomation(); loadFeedback(); });
 $('#media-provider').addEventListener('change', () => { syncForm(); });
-document.querySelectorAll('.nav-item[data-step]').forEach((button) => button.addEventListener('click', () => run(() => goToStep(Number(button.dataset.step)))));
+document.querySelectorAll('.nav-item').forEach((button) => button.addEventListener('click', () => {
+  document.querySelectorAll('.nav-item').forEach((item) => item.classList.toggle('active', item === button));
+  if (button.dataset.workspaceView) {
+    if (document.body.classList.contains('sidebar-collapsed')) setSidebarCollapsed(false);
+    document.body.classList.add('library-open');
+    $('#asset-library-view').hidden = button.dataset.workspaceView !== 'assets';
+    $('#resource-library-view').hidden = button.dataset.workspaceView !== 'resources';
+    if (button.dataset.workspaceView === 'assets') run(loadAssetLibrary);
+    else renderResourceLibrary();
+    return;
+  }
+  document.body.classList.remove('library-open');
+  $('#asset-library-view').hidden = true;
+  $('#resource-library-view').hidden = true;
+  if (button.dataset.workspaceTarget === '#intent' && document.body.classList.contains('sidebar-collapsed')) setSidebarCollapsed(false);
+  const target = document.querySelector(button.dataset.workspaceTarget);
+  if (!target) return;
+  if (target.matches('.conversation-panel')) target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  else target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}));
+$('#asset-upload').addEventListener('change', (event) => run(() => importAssets([...event.target.files])));
+$('#save-resource').addEventListener('click', () => run(saveCurrentResource));
+$('#resource-library-list').addEventListener('click', (event) => run(() => handleResourceAction(event)));
+document.querySelectorAll('[data-feedback], [data-client-feedback]').forEach((button) => button.addEventListener('click', () => {
+  const key = feedbackStorageKey();
+  const field = button.hasAttribute('data-feedback') ? 'intentFit' : 'clientResponse';
+  const value = button.dataset.feedback || button.dataset.clientFeedback;
+  let state = {};
+  try { state = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
+  state[field] = value;
+  try { localStorage.setItem(key, JSON.stringify(state)); } catch {}
+  renderFeedback(state);
+}));
 $('#harness').addEventListener('change', () => run(async () => { renderHarnessCapabilities(); await connectHarness(); }));
 $('#harness-capability').addEventListener('change', renderHarnessCapabilities);
 $('#confirm-harness').addEventListener('click', () => run(confirmHarness));
@@ -144,18 +183,43 @@ async function createPromptPackage(spec, compiledPrompt) {
 }
 
 async function goToStep(step) {
-  document.querySelectorAll('.nav-item[data-step]').forEach((button) => button.classList.toggle('active', Number(button.dataset.step) === step));
-  document.querySelectorAll('.director-form [data-step]').forEach((field) => field.classList.toggle('step-hidden', Number(field.dataset.step) !== step));
-  const heading = document.querySelector('[data-i18n="workspace"]');
-  heading.dataset.stepTitle = step;
-  if (step === 6) {
-    await compile();
-    document.querySelector('#prompt-package').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    return;
-  }
-  const first = document.querySelector(`.director-form [data-step="${step}"] input, .director-form [data-step="${step}"] textarea, .director-form [data-step="${step}"] select`);
-  first?.focus();
-  showMessage(`${stepLabel(step)} · ${t('stepReady')}`);
+  document.querySelectorAll('.director-form [data-step]').forEach((field) => field.classList.remove('step-hidden'));
+  $('#intent').focus({ preventScroll: true });
+}
+
+function feedbackStorageKey() {
+  const source = JSON.stringify(readSpec());
+  let hash = 2166136261;
+  for (let index = 0; index < source.length; index += 1) hash = Math.imul(hash ^ source.charCodeAt(index), 16777619);
+  return `sayelf-review-${(hash >>> 0).toString(16)}`;
+}
+
+function setSidebarCollapsed(collapsed) {
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  $('#sidebar-toggle').setAttribute('aria-expanded', String(!collapsed));
+  $('#sidebar-toggle').textContent = collapsed ? '›' : '‹';
+  $('#sidebar-toggle').title = collapsed ? t('expandMenu') : t('collapseMenu');
+  $('#sidebar-toggle').setAttribute('aria-label', $('#sidebar-toggle').title);
+  try { localStorage.setItem('sayelf-sidebar-collapsed', String(collapsed)); } catch {}
+}
+
+function renderFeedback(state) {
+  document.querySelectorAll('[data-feedback]').forEach((button) => {
+    const selected = button.dataset.feedback === state.intentFit;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  document.querySelectorAll('[data-client-feedback]').forEach((button) => {
+    const selected = button.dataset.clientFeedback === (state.clientResponse || 'pending');
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+}
+
+function loadFeedback() {
+  let state = {};
+  try { state = JSON.parse(localStorage.getItem(feedbackStorageKey()) || '{}'); } catch {}
+  renderFeedback(state);
 }
 
 function stepLabel(step) {
@@ -239,6 +303,7 @@ async function generateMedia(assetType) {
       metadata: { visual_skill_id: spec.skill_id || null, narrative_mode: spec.mode || 'single_image' }
     });
     renderMediaJob(result);
+    if (result.assets?.length) run(loadAssetLibrary);
     if (result.status === 'awaiting_assistant') {
       $('#harness-prompt').value = result.assistant_prompt || formatPromptPackageForHarness(promptPackage);
       showMessage(t('assistantFallbackReady'));
@@ -270,6 +335,123 @@ function renderMediaJob(job) {
   $('#media-result-state').textContent = `${job.provider_id} · ${job.status}${job.message ? ` · ${job.message}` : ''}`;
   $('#media-downloads').innerHTML = assets.filter((asset) => asset.download_url).map((asset) => `<a href="${escapeHtml(asset.download_url)}" download>${escapeHtml(asset.file_name || `${asset.type}-${asset.index + 1}`)} ↓</a>`).join('');
   $('#media-fallback').textContent = job.status === 'awaiting_assistant' ? (job.assistant_prompt || '') : '';
+}
+
+const RESOURCE_TYPES = {
+  character: { label: 'resourceCharacter', fields: ['character-type', 'character-identity', 'character-appearance', 'character-costume', 'performance-anchor'] },
+  product: { label: 'resourceProduct', fields: ['product-identity', 'product-appearance', 'product-material'] },
+  style: { label: 'resourceStyle', fields: ['medium', 'avoid'] },
+  scene: { label: 'resourceScene', fields: ['location', 'scene-mode', 'scene-options', 'scene-seed'] }
+};
+
+async function loadAssetLibrary() {
+  const result = await api('/v1/media/assets');
+  libraryAssets = result.assets || [];
+  renderAssetLibrary();
+}
+
+function renderAssetLibrary() {
+  const container = $('#asset-library-list');
+  if (!libraryAssets.length) {
+    container.innerHTML = `<p class="empty-output">${escapeHtml(t('libraryEmpty'))}</p>`;
+    return;
+  }
+  container.innerHTML = libraryAssets.map((asset) => {
+    const source = asset.source === 'uploaded' ? t('sourceUploaded') : t('sourceGenerated');
+    const type = t(`assetType_${asset.type}`);
+    const preview = asset.type === 'image'
+      ? `<img src="${escapeHtml(asset.preview_url || '')}" alt="${escapeHtml(asset.file_name)}" loading="lazy">`
+      : asset.type === 'video'
+        ? `<video src="${escapeHtml(asset.preview_url || '')}" controls preload="metadata"></video>`
+        : `<audio src="${escapeHtml(asset.preview_url || '')}" controls preload="metadata"></audio>`;
+    const date = asset.created_at ? new Date(asset.created_at).toLocaleDateString(language === 'zh' ? 'zh-CN' : 'en') : '';
+    return `<article class="asset-card"><div class="asset-preview">${preview}</div><div class="asset-info"><strong title="${escapeHtml(asset.file_name)}">${escapeHtml(asset.file_name)}</strong><span>${escapeHtml(type)} · ${escapeHtml(source)}</span><small>${escapeHtml(date)}</small><a class="secondary asset-download" href="${escapeHtml(asset.download_url || '')}" download>${escapeHtml(t('downloadAsset'))}</a></div></article>`;
+  }).join('');
+}
+
+async function importAssets(files) {
+  $('#asset-upload').value = '';
+  if (!files.length) return;
+  const maximum = 50 * 1024 * 1024;
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index];
+    if (file.size > maximum) throw new Error(t('assetTooLarge'));
+    const mimeType = file.type || mediaTypeFromName(file.name);
+    if (!mimeType) throw new Error(t('assetTypeUnsupported'));
+    const response = await fetch(`/v1/media/assets?filename=${encodeURIComponent(file.name)}`, {
+      method: 'POST', headers: { 'Content-Type': mimeType }, body: file
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(response.status === 413 ? t('assetTooLarge') : response.status === 415 ? t('assetTypeUnsupported') : result.error || t('assetImportFailed'));
+    showMessage(`${t('importedAsset')} ${index + 1}/${files.length}`);
+  }
+  await loadAssetLibrary();
+  showMessage(t('assetsImported'));
+}
+
+function mediaTypeFromName(name) {
+  const extension = String(name).split('.').pop().toLowerCase();
+  return ({ jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4' })[extension] || '';
+}
+
+function readResourceLibrary() {
+  try {
+    const value = JSON.parse(localStorage.getItem(RESOURCE_STORAGE_KEY) || '[]');
+    return Array.isArray(value) ? value.filter((item) => item && typeof item.id === 'string' && RESOURCE_TYPES[item.type] && item.values && typeof item.values === 'object') : [];
+  } catch { return []; }
+}
+
+function writeResourceLibrary(resources) {
+  localStorage.setItem(RESOURCE_STORAGE_KEY, JSON.stringify(resources));
+}
+
+function renderResourceLibrary() {
+  const container = $('#resource-library-list');
+  const resources = readResourceLibrary();
+  if (!resources.length) {
+    container.innerHTML = `<p class="empty-output">${escapeHtml(t('resourceEmpty'))}</p>`;
+    return;
+  }
+  container.innerHTML = resources.map((resource) => {
+    const summary = Object.values(resource.values).filter(Boolean).slice(0, 3).join(' · ');
+    return `<article class="resource-card"><div class="resource-card-copy"><span class="resource-kind">${escapeHtml(t(RESOURCE_TYPES[resource.type].label))}</span><h3>${escapeHtml(resource.name)}</h3><p>${escapeHtml(summary || '')}</p></div><div class="resource-actions"><button class="secondary" data-resource-action="apply" data-resource-id="${escapeHtml(resource.id)}">${escapeHtml(t('applyResource'))}</button><button class="quiet" data-resource-action="delete" data-resource-id="${escapeHtml(resource.id)}">${escapeHtml(t('deleteResource'))}</button></div></article>`;
+  }).join('');
+}
+
+function saveCurrentResource() {
+  const name = $('#resource-name').value.trim();
+  const type = $('#resource-type').value;
+  if (!name) throw new Error(t('resourceNameRequired'));
+  const values = Object.fromEntries(RESOURCE_TYPES[type].fields.map((id) => [id, $(`#${id}`).value]));
+  if (!Object.values(values).some(Boolean)) throw new Error(t('resourceFieldsRequired'));
+  const resources = readResourceLibrary();
+  resources.unshift({ id: crypto.randomUUID(), name, type, values, created_at: new Date().toISOString() });
+  writeResourceLibrary(resources);
+  $('#resource-name').value = '';
+  renderResourceLibrary();
+  showMessage(t('resourceSaved'));
+}
+
+function handleResourceAction(event) {
+  const button = event.target.closest('[data-resource-action]');
+  if (!button) return;
+  const resources = readResourceLibrary();
+  const resource = resources.find((item) => item.id === button.dataset.resourceId);
+  if (!resource) return;
+  if (button.dataset.resourceAction === 'delete') {
+    if (!window.confirm(t('deleteResourceConfirm'))) return;
+    writeResourceLibrary(resources.filter((item) => item.id !== resource.id));
+    renderResourceLibrary();
+    showMessage(t('resourceDeleted'));
+    return;
+  }
+  for (const [id, value] of Object.entries(resource.values)) {
+    const field = document.getElementById(id);
+    if (field) field.value = value;
+  }
+  syncForm();
+  scheduleAutomation();
+  showMessage(t('resourceApplied'));
 }
 
 async function loadVisualSkills() {
@@ -638,9 +820,11 @@ const translations = {
   en: { tagline: 'Great images are decided before they are generated.', creativeIntent: 'Creative Intent', storyDirector: 'Story Director', artDirector: 'Art Director', cinematicDirector: 'Cinematic Director', continuity: 'Continuity', promptCompiler: 'Prompt Compiler', principle: 'The prompt is the final step. Decide meaning, performance, evidence, and camera before execution.', quality: 'Decision Check', workspace: 'Visual Director Workspace', imagePrompts: 'Image Prompts', videoStoryboard: 'Video Storyboard Prompt', canonicalPrompt: 'View Canonical Prompt base', capability: 'Use capability', characterType: 'Character type', characterIdentity: 'Character identity anchor', characterAppearance: 'Appearance continuity anchor', characterCostume: 'Wardrobe / material', performanceAnchor: 'Action / pose anchor', sceneMode: 'Space strategy', sceneOptions: 'Space sequence / candidate places (comma-separated)', sceneSeed: 'Random seed', platform: 'Short-video strategy', duration: 'Video duration (seconds)', intent: 'Creative intent', theme: 'Theme', emotion: 'Emotional arc', moment: 'Decisive moment', medium: 'Visual medium', location: 'Location', shot: 'Shot size', ratio: 'Aspect ratio', avoid: 'Avoid (comma-separated)', reset: 'Restore example', validate: 'Run three gates', compile: 'Compile prompt', generate: 'Generate image', preview: 'Generated preview', previewEmpty: 'Generated images will appear here after an image provider is connected', generating: 'Generating…', selectImageProvider: 'Select the connected OpenAI image provider first.', noPreview: 'The provider returned no previewable image.', generated: 'Image generated and loaded into preview.', planningBasis: 'Shot planning basis', narrativeBeats: 'Detected narrative beats', editImagePrompt: 'Edit image prompt', editAction: 'Visual action', editCamera: 'Camera', editTransition: 'Transition', shotDuration: 'Shot duration (seconds)', needsRegeneration: 'Changed; related generated media needs regeneration' }
 };
 Object.assign(translations.zh, {
+  localWorkspace: '本地创作空间', localOnly: '数据保留在本机', collapseMenu: '折叠菜单', expandMenu: '展开菜单',
   consistencyBase: '一致性底座', consistencyLocked: '锁定后贯穿所有图片与分镜', productIdentity: '产品身份', productAppearance: '产品外观', productMaterial: '产品材质 / 标记', productIdentityPlaceholder: '例如：白色无线耳机 Pro · 型号 A01', productAppearancePlaceholder: '例如：圆角方盒、短柄、银色触控区', productMaterialPlaceholder: '例如：磨砂塑料、黑色 Logo、不可改变的细节', optimize: '一键优化', optimizing: '优化中…', optimizationLocalNote: '本地保留原文，先给出导演版建议，确认后再采用。', optimizationEyebrow: '创意优化', optimizationTitle: '导演版创意', showOriginal: '查看客户原始创意', applyOptimization: '采用优化', restoreOriginal: '恢复原始', copyOptimization: '复制导演版', enterIntent: '请先输入客户的创意内容。', optimizationEmpty: '请先运行一键优化。', optimizationReady: '导演版创意已生成，原文仍已保留。', optimizationApplied: '已采用导演版创意，原文仍可从优化面板查看。', originalRestored: '已恢复客户原始创意。'
 });
 Object.assign(translations.en, {
+  localWorkspace: 'Local workspace', localOnly: 'Data stays on this device', collapseMenu: 'Collapse menu', expandMenu: 'Expand menu',
   consistencyBase: 'Consistency base', consistencyLocked: 'Locked across every image and storyboard shot', productIdentity: 'Product identity', productAppearance: 'Product appearance', productMaterial: 'Material / markings', productIdentityPlaceholder: 'e.g. White Wireless Headphones Pro · Model A01', productAppearancePlaceholder: 'e.g. rounded case, short stem, silver touch panel', productMaterialPlaceholder: 'e.g. matte plastic, black logo, immutable details', optimize: 'Optimize once', optimizing: 'Optimizing…', optimizationLocalNote: 'The original stays local; review the director version before applying it.', optimizationEyebrow: 'Creative optimization', optimizationTitle: 'Director version', showOriginal: 'View customer original', applyOptimization: 'Apply optimization', restoreOriginal: 'Restore original', copyOptimization: 'Copy director version', enterIntent: 'Enter the customer creative first.', optimizationEmpty: 'Run the one-click optimizer first.', optimizationReady: 'Director version ready; the original is preserved.', optimizationApplied: 'Director version applied; the original remains available in the optimization panel.', originalRestored: 'Customer original restored.'
 });
 Object.assign(translations.zh, { stepReady: '已进入此阶段', continuityNote: '连续性检查会在右侧 Gate 区域运行，确保角色、风格与世界状态保持一致。', compilerNote: '提示词将在通过三道 Gate 后编译，并可发送给已启用的 Harness 或文生图 Provider。', planningBasis: '镜头规划依据', narrativeBeats: '识别的叙事节拍', editImagePrompt: '编辑图片提示词', editAction: '画面动作', editCamera: '摄影机', editTransition: '转场', shotDuration: '镜头时长（秒）', needsRegeneration: '内容已更改，相关生成结果需要重新生成', usingEditedStoryboard: '正在使用你编辑后的分镜' });
@@ -686,6 +870,52 @@ Object.assign(translations.en, {
   skill: 'Visual Skill', autoRoute: 'Auto route', mediaProvider: 'Media provider', assistantFallback: 'AI assistant fallback', providerReady: 'ready', providerConfigRequired: 'configure locally', generateVideo: 'Generate video', generatingVideo: 'Generating video…', requestingVideo: 'Storyboard ready; requesting the video provider…', videoGenerated: 'Video generated and loaded into preview.', mediaProcessing: 'Media job submitted.', assistantFallbackReady: 'No media API is connected; the AI assistant task is ready.', previewEmpty: 'Generated media will appear here after a media provider is connected'
 });
 
+Object.assign(translations.zh, {
+  workspaceMenu: '工作台', create: '创作', results: '作品与反馈', conversation: '会话', directorInput: '创作内容', workspace: '把想法变成画面',
+  sessionTitle: '会话', assistantSettings: '辅助平台设置',
+  workflowOptions: '生成设置', creativeGroup: '创意', identityGroup: '人物与产品', visualGroup: '画面与镜头', spaceGroup: '场景与发布',
+  qualityControl: '结果状态', quality: '创作检查', advancedActions: '更多操作', qualityDetails: '查看质量检查详情',
+  feedbackTitle: '这份结果合适吗？', feedbackLocal: '反馈只保存在本机', myOpinion: '符合我的想法吗', fitsIntent: '符合', needsRevision: '需要调整',
+  clientOpinion: '客户反馈', awaitingClient: '待反馈', clientLiked: '喜欢', clientRevision: '需修改',
+  optimizationTitle: '优化后的创意', optimizationLocalNote: '原始创意会保留，确认后再采用优化结果。'
+});
+Object.assign(translations.en, {
+  workspaceMenu: 'Workspace', create: 'Create', results: 'Work & feedback', conversation: 'Session', directorInput: 'Your brief', workspace: 'Turn an idea into visuals',
+  sessionTitle: 'Session', assistantSettings: 'Assistant settings',
+  workflowOptions: 'Generation settings', creativeGroup: 'Creative brief', identityGroup: 'People & product', visualGroup: 'Visuals & camera', spaceGroup: 'Scene & publishing',
+  qualityControl: 'Result status', quality: 'Creative checks', advancedActions: 'More actions', qualityDetails: 'View quality checks',
+  feedbackTitle: 'Does this result work for you?', feedbackLocal: 'Feedback stays on this device', myOpinion: 'Matches my intent', fitsIntent: 'Yes', needsRevision: 'Needs changes',
+  clientOpinion: 'Client feedback', awaitingClient: 'Awaiting feedback', clientLiked: 'Liked', clientRevision: 'Changes requested',
+  optimizationTitle: 'Optimized creative', optimizationLocalNote: 'Your original stays available; review before using the optimized version.'
+});
+
+Object.assign(translations.zh, {
+  assetLibrary: '素材库', resourceLibrary: '资源库', assetLibraryTitle: '本地素材', importMedia: '导入素材',
+  assetLibraryNote: '支持 JPG、PNG、WEBP、GIF、AVIF、MP4、WEBM、MOV、MP3、WAV、OGG、M4A；文件复制到本机 data/media，原文件保留。单个最大 50 MB，不会自动上传给 AI 服务。',
+  libraryLoading: '正在读取本地素材…', libraryEmpty: '素材库还是空的。导入图片、视频或音频后会显示在这里。',
+  sourceUploaded: '本地导入', sourceGenerated: '生成结果', assetType_image: '图片', assetType_video: '视频', assetType_audio: '音频', downloadAsset: '下载原文件',
+  assetTooLarge: '单个素材不能超过 50 MB。', assetTypeUnsupported: '暂不支持这种文件类型。', assetImportFailed: '素材导入失败。', importedAsset: '已导入', assetsImported: '素材已保存到本机素材库。',
+  resourceLibraryTitle: '可复用设定', resourceLibraryNote: '保存人物、产品、风格或场景字段；应用时只更新对应字段。',
+  resourceName: '资源名称', resourceNamePlaceholder: '例如：主角·冬季造型', resourceType: '资源类型',
+  resourceCharacter: '人物设定', resourceProduct: '产品设定', resourceStyle: '视觉风格', resourceScene: '场景空间',
+  saveCurrentResource: '保存当前设定', resourceEmpty: '还没有保存的资源。', applyResource: '应用到创作', deleteResource: '删除',
+  deleteResourceConfirm: '删除这条本地资源？', resourceNameRequired: '请先填写资源名称。', resourceFieldsRequired: '当前类型没有可保存的内容。',
+  resourceSaved: '设定已保存在本机资源库。', resourceApplied: '设定已回填到创作表单。', resourceDeleted: '资源已从本机资源库删除。'
+});
+Object.assign(translations.en, {
+  assetLibrary: 'Assets', resourceLibrary: 'Resources', assetLibraryTitle: 'Local media', importMedia: 'Import media',
+  assetLibraryNote: 'Supports JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, MOV, MP3, WAV, OGG, and M4A. Files are copied to local data/media; originals stay in place. Maximum 50 MB each. Nothing is sent to an AI service automatically.',
+  libraryLoading: 'Loading local media…', libraryEmpty: 'Your library is empty. Imported images, videos, and audio will appear here.',
+  sourceUploaded: 'Imported locally', sourceGenerated: 'Generated', assetType_image: 'Image', assetType_video: 'Video', assetType_audio: 'Audio', downloadAsset: 'Download file',
+  assetTooLarge: 'Each file must be 50 MB or smaller.', assetTypeUnsupported: 'This file type is not supported.', assetImportFailed: 'Media import failed.', importedAsset: 'Imported', assetsImported: 'Media saved to the local library.',
+  resourceLibraryTitle: 'Reusable settings', resourceLibraryNote: 'Save character, product, style, or scene fields; applying one updates only those fields.',
+  resourceName: 'Resource name', resourceNamePlaceholder: 'e.g. Main character · winter outfit', resourceType: 'Resource type',
+  resourceCharacter: 'Character', resourceProduct: 'Product', resourceStyle: 'Visual style', resourceScene: 'Scene',
+  saveCurrentResource: 'Save current settings', resourceEmpty: 'No saved resources yet.', applyResource: 'Apply to creation', deleteResource: 'Delete',
+  deleteResourceConfirm: 'Delete this local resource?', resourceNameRequired: 'Enter a resource name first.', resourceFieldsRequired: 'There is no content to save for this type.',
+  resourceSaved: 'Settings saved to the local resource library.', resourceApplied: 'Settings applied to the creation form.', resourceDeleted: 'Resource deleted from the local library.'
+});
+
 function t(key) { return translations[language][key] || key; }
 function renderLanguage() {
   document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
@@ -694,6 +924,9 @@ function renderLanguage() {
   document.querySelectorAll('[data-i18n-aria-label]').forEach((element) => { element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel)); });
   document.querySelectorAll('[data-i18n-alt]').forEach((element) => { element.alt = t(element.dataset.i18nAlt); });
   $('#language').textContent = language === 'zh' ? '中文 / EN' : 'EN / 中文';
+  $('#sidebar-toggle').title = t(document.body.classList.contains('sidebar-collapsed') ? 'expandMenu' : 'collapseMenu');
+  $('#sidebar-toggle').setAttribute('aria-label', $('#sidebar-toggle').title);
+  document.querySelectorAll('.nav-item').forEach((item) => item.setAttribute('title', item.querySelector('[data-i18n]')?.textContent || ''));
   $('#generate').textContent = t('generate');
   $('#generate-video').textContent = t('generateVideo');
   if (lastValidation) renderGates(lastValidation);
@@ -715,7 +948,17 @@ function renderLanguage() {
     $('#video-storyboard-prompt').textContent = t('storyboardEmpty');
     $('#preview-state').textContent = t('empty');
   }
+  loadFeedback();
+  renderAssetLibrary();
+  renderResourceLibrary();
 }
+
+try {
+  const collapsed = localStorage.getItem('sayelf-sidebar-collapsed') === 'true';
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  $('#sidebar-toggle').setAttribute('aria-expanded', String(!collapsed));
+  $('#sidebar-toggle').textContent = collapsed ? '›' : '‹';
+} catch {}
 
 function harnessStateLabel(status) {
   const labels = {

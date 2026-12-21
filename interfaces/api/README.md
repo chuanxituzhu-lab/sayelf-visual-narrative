@@ -16,6 +16,10 @@ Default address: `http://127.0.0.1:4174`.
 - `GET /v1/harnesses` — safe plugin/platform metadata, declared capabilities, and missing local environment variable names
 - `GET /v1/skills` — enabled built-in and external Visual Skill metadata
 - `GET /v1/media/providers` — safe media Provider metadata and local configuration status
+- `GET /v1/media/assets` — list imported and generated local media assets
+- `POST /v1/media/assets?filename=...` — import raw image/video/audio bytes into local `data/media/`; supported media types only, maximum 50 MB by default
+- `GET /v1/media/assets/:id` — local inline preview when an asset is available.
+- `GET /v1/media/assets/:id/download` — local single-asset download.
 - `POST /v1/validate` — `{ "spec": VisualSpec, "previous"?: VisualSpec }`
 - `POST /v1/optimize` — `{ "intent": string, "language"?: "zh" | "en" | "bilingual", "spec"?: VisualSpec }`; returns the preserved original, a local director version, changes, and an optional assistant review prompt.
 - `POST /v1/continuity` — `{ "previous": VisualSpec, "spec": VisualSpec }`
@@ -24,8 +28,6 @@ Default address: `http://127.0.0.1:4174`.
 - `POST /v1/media/jobs` — `{ "provider_id"?: string, "asset_type": "image" | "video", "mode": "text_to_image" | "image_to_video" | "text_to_video", "prompt"?: string, "prompts"?: string[], "count"?: number, "options"?: {} }`; submits to a configured Provider or returns `awaiting_assistant` with an `assistant_prompt`.
 - `GET /v1/media/jobs/:id` — read local job state and sanitized assets.
 - `POST /v1/media/jobs/:id/refresh` — poll one asynchronous Provider job once.
-- `GET /v1/media/assets/:id` — local inline preview when an asset is available.
-- `GET /v1/media/assets/:id/download` — local single-asset download.
 
 `Dual Output` 的故事规划会按故事复杂度、时长和 `platform_profile` 动态决定 2–6 个镜头，并支持 `scene_mode` (`auto`/`selected`/`random`)、`scene_options`、`scene_sequence`、`scene_seed`、人物一致性锚点和自然动作接续规则。系统按每镜叙事角色、动作、空间尺度和主体高度，自动匹配单一焦段值、景别、机位高度/角度与运镜，并输出匹配依据；这些是生成默认值，可手动编辑，不是不可更改的拍摄限制。图片提示词与视频分镜共用该镜头决定。`auto` 会按空间序列为镜头分配旷野、室内、舞台等地点，并在不同地点之间生成动作/视线/声音桥接；连续性检查只在同一地点时检查世界空间规则。平台配置是本地启发式策略模板，不是平台算法结果保证。
 

@@ -96,6 +96,18 @@ node interfaces/cli/index.mjs compile examples/single-image/input.json --provide
 
 The project keeps provider credentials outside VisualSpec and outside repository files.
 
+## v0.7.0 · Clean Agent-style workbench
+
+The workbench reduces visible navigation to creation, local media, and reusable resources. Provider and Harness controls are tucked into a disclosure; technical diagnostics are removed from the ordinary view while internal generation checks remain available to the app. The result preview and session composer stay in the main work area.
+
+## v0.6.0 · Two-panel visual workbench
+
+The desktop WebUI places the creation controls and local libraries in a collapsible left rail. Generated media, prompt outputs, and review use the wider right stage, with the AI session docked below. Settings are grouped into native collapsible sections; existing local data and provider interfaces are unchanged.
+
+## v0.5.0 · Local asset and resource libraries
+
+The WebUI now includes separate local libraries for media and reusable creative settings. Images, videos, and audio can be imported (50 MB per file) and previewed or downloaded from the local library; generated media appears there as well. Character, product, visual-style, and scene settings can be saved locally and applied to the current creation form. Imported content is not automatically sent to AI providers.
+
 ## v0.4.0 · Dual Output Contract v1.0
 
 The repository now exposes a provider-independent visual narrative contract:

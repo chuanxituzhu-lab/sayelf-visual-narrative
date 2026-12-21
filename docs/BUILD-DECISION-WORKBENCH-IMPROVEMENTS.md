@@ -29,3 +29,88 @@
 - **Success evidence:** Focused planner assertions plus the existing end-to-end dual-output test confirm camera rationale appears in both paired image prompts and storyboard shots; full test suite remains green.
 - **Minimum Core:** Add camera direction to the existing plan and consume it in the two existing Skill adapters.
 - **Not built:** No fixed shot count, mandatory lens, new UI controls, external platform claims, image upload, or public release.
+
+## Follow-up change · customer-facing workbench
+
+- **Real task:** Make the primary workflow show user input, visual output, intent fit, and explicitly recorded client feedback; keep directing phases and technical checks out of the main path.
+- **Closest capability:** Existing creation form, media preview, prompt package, local draft, and harness conversation; common Agent workbenches use collapsible navigation and a persistent output area.
+- **Step 0:** Improve — reuse the current WebUI and local state; simplify labels/actions and progressively disclose technical details.
+- **Execution Verdict:** GO — three-column desktop workspace with collapsible left navigation, media/feedback in the right pane, and conversation below; narrow layouts stack for use.
+- **Measurable difference:** User can reach create/results/session from three navigation items; gate and compile controls require opening “More actions”; intent-fit and client-feedback selections persist locally per current creative spec. Client preference is never inferred.
+- **Success evidence:** `node --check interfaces/api/web/app.js`; `git diff --check`; inspect selectors and responsive CSS. API starts on 4175; visual browser check is blocked by the in-app browser timing out on local loopback.
+- **Minimum Core:** Existing HTML, CSS, and browser JS only. Feedback is a localStorage record keyed to a stable hash of the current spec.
+- **Plugin boundaries:** No changes to Skill/provider/MCP interfaces.
+- **Local-first:** Drafts and review choices remain on the device; no remote service or account added.
+- **Data classification:** Source changes are Public; user creative text remains local and is not included in this update.
+- **Public release:** No GitHub publication in this task.
+- **External transfer:** No user content or feedback sent externally.
+- **State/check rule:** Feedback is self-reported, browser-local, and stored by creative spec; no automatic customer sentiment classification.
+- **Epistemic labels:** User-fit and client-feedback button choices are observations; no customer preference is presented without a user selection.
+- **Evolution/rollback:** Revert the three WebUI files; previous navigation can be restored from Git history.
+- **WebUI:** Required — the task is the user-visible workbench itself.
+- **Simplest implementation:** Existing DOM event handling and CSS; no package or dependency changes.
+- **Explicitly not building:** Accounts, remote feedback collection, inferred client sentiment, a new workflow engine, or GitHub publication.
+
+## Follow-up change · local material and resource libraries
+
+- **Real task:** Let a creator browse imported/generated media and reuse saved visual resources without repeatedly entering the same identity, product, style, or scene details.
+- **Closest local capability:** `core/media/runtime.mjs` already persists generated assets beneath the Git-ignored `data/media/`; browser draft state already uses local storage. No existing local project provides this combined library flow.
+- **Closest open-source patterns:** [Material Workbench](https://github.com/mirror4869/material-workbench) separates file metadata from source files and keeps indexing local; [Character Anchor Skill](https://github.com/hechucaixuanzhi/character-anchor-skill) treats character references as reusable, versionable anchors; [book-to-screen](https://github.com/Roland7869/book-to-screen) uses reusable character sheets and prompt blocks. Reuse those local-first and structured-resource patterns without introducing their larger application stacks.
+- **Step 0:** Improve — generated media is stored but not browsable, and character/product/style/scene fields cannot be saved as reusable profiles.
+- **Execution Verdict:** GO — extend the current media runtime and workbench; no new dependency or external service.
+- **Principle profile:** P01, P03, P07, P08, P15, and P16 `mandatory`; P12 `conditional` for local media handling; P17 `not_applicable` because this extends the existing workbench without a major information-architecture redesign.
+- **Measurable difference:** Imported and generated media are browsable in one local library; four resource types (character, product, visual style, scene) can be saved and applied to the current creative form.
+- **Success evidence:** Focused runtime test covers import, list, restart persistence, and unsupported MIME rejection; API check confirms the configured upload limit returns HTTP 413; browser check confirms the two library views display independently. Browser file selection, preview/download, and save/apply interactions were not exercised with user data.
+- **Minimum Core:** Add asset enumeration and bounded local import to the current media runtime; add two workspace views; store resource profiles in browser local storage and map them to existing form fields.
+- **Plugin boundaries:** Keep storage and UI inside the existing application. No changes to visual Skill, media-provider, MCP, or Harness contracts.
+- **Local-first boundary:** Imported files are copied into the Git-ignored `data/media/` directory; the original file is left in place. Resource profiles stay in browser local storage. Nothing is sent to a model/provider unless a later explicit generation flow chooses to use it.
+- **Data classification:** Imported media and saved profiles are `Unknown` user data; keep them local. Source code and this decision record are project artifacts.
+- **GitHub/public release:** Blocked for user data; no commit or push in this task. Review the source diff only; `data/` remains ignored.
+- **External transfer:** None. Public GitHub pages were consulted only for public design patterns; no local user content was sent.
+- **State/check rule:** Asset metadata and bytes persist in the existing local media runtime; resource profiles use a versioned local-storage key. No polling. Library refresh follows an import or completed generation.
+- **Epistemic labels:** Asset file/type/date are stored observations; generated/imported source is explicit metadata; resource fields are user-authored records, not inferred facts.
+- **Evolution/rollback:** Bump app/package version to 0.5.0. Revert the feature files to restore the prior UI; leave existing local media untouched.
+- **WebUI:** Required — creators need visual preview, import, and one-click reuse.
+- **Simplest implementation:** Existing Node HTTP API, filesystem persistence, HTML/CSS/JS, and `localStorage`; no new package.
+- **Explicitly not building:** Cloud sync/sharing, semantic search, automatic tags, deduplication, destructive asset deletion, prompt marketplace, or automatic upload of local assets to providers.
+
+## Follow-up change · left creation rail and right result workspace
+
+- **Real task:** Reorganize the workbench so creation settings, materials, and reusable resources live in a collapsible left rail; the right side is reserved for generated media and review, with the AI session at the bottom.
+- **Closest solutions:** Current local UI has a collapsible navigation rail, a wide central form, and a narrow result/session pane. OpenAI Codex and Claude Code desktop use persistent navigation/session areas with a large work surface; BeatDesign groups Canvas, Assets, and Editor around a shared project. References: [OpenAI Codex and ChatGPT desktop workflows](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt), [Claude Code desktop redesign](https://claude.com/resources/articles/claude-code-desktop-redesign), and [BeatDesign](https://github.com/BeatAPI/BeatDesign) (release notes identify v0.2.5, 2026-10-22).
+- **Innovation Gate:** Improve — the app already has the form, collapsible navigation, libraries, preview, and chat; the validated gap is where those existing elements sit and how much room the result receives. P17 applies; reuse only the persistent navigation, distinct work area, and input-to-review rhythm. Do not copy branding or domain/provider behavior.
+- **Measurable difference:** On desktop, creation is contained in a 340–400 px left rail with four independently collapsible setting groups; the right work area receives the remaining width (at least 60% at 1280 px and above), and the session remains anchored below the preview/results. The current center form and three-column layout are removed.
+- **Success evidence:** Browser screenshots confirm the desktop two-column hierarchy, menu collapse/expand, generation-setting disclosure, both library views, usable preview width, and visible bottom session. The existing responsive breakpoints were source-reviewed; a narrow-viewport browser capture was unavailable. DOM IDs/listeners are preserved; run `node --check` on changed JavaScript and `git diff --check`. No user creative data is needed.
+- **Minimum Core:** Move the existing form and library views into the left workspace rail; use native `<details>` groups for progressive disclosure; give the existing inspector/output and conversation the full right column. Keep all input IDs and application handlers.
+- **Plugin boundaries:** No changes to Skills, API/MCP, provider contracts, or harness integration.
+- **Local-first boundary:** No data-flow change; drafts, library assets, resources, and feedback remain in their current local stores. Do not transmit user creative content.
+- **Data classification:** Source and UI copy are `Public`; user prompts and media remain `Unknown` and local. This decision record contains no user prompt/media.
+- **GitHub/public release:** No commit or publication in this task. Any later release requires a separate staged-diff and artifact review.
+- **External transfer:** Public reference pages were consulted; no local project/user data was sent. No other external transfer.
+- **State/check rule:** Preserve existing local draft, output, asset, resource, and feedback state. Do not add timers, migration, or background state.
+- **Epistemic labels:** Layout measurements and page behavior are observations; reference patterns are observations from cited product docs/repository; no claim that a layout guarantees user preference or conversion.
+- **Evolution/rollback:** Bump the app/package version to 0.6.0. Revert only this UI follow-up to restore the prior structure; retain local `data/` and browser storage.
+- **WebUI:** Required — this request is specifically about the user-facing workspace layout.
+- **Simplest implementation:** Existing semantic HTML, CSS Grid/Flexbox, native disclosure controls, and existing browser JavaScript. No dependencies or new framework.
+- **Explicitly not building:** New creation features, changes to prompt/shot logic, cloud storage, additional AI integrations, user accounts, or GitHub publication.
+
+## Follow-up change · clean Agent-style workbench
+
+- **Real task:** Reduce visible WebUI chrome and technical detail to match the clear hierarchy in the supplied Agent workbench references while keeping the established left creation/library rail, right generated result stage, and bottom session.
+- **Closest solutions:** The current local UI is already two-panel but still exposes five navigation actions, API/draft/version status, quality Gate terminology, and all Harness controls at once. Current reference patterns: [OpenAI Codex desktop navigation and history](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt), [Claude Code desktop session sidebar and flexible work surface](https://claude.com/resources/articles/claude-code-desktop-redesign), and [BeatDesign’s local Assets/Canvas/Editor workspace](https://github.com/BeatAPI/BeatDesign). Reuse hierarchy and progressive disclosure only; retain Sayelf’s lime accent and image/storyboard workflow.
+- **Innovation Gate:** Improve — consolidate the existing design by removing redundant navigation and hiding technical controls until requested. No new feature or workflow engine.
+- **Principle profile:** P01, P03, P07, P08, P15, P16, and P17 `mandatory`; P17 evidence is the three cited current product/repository references. API/provider flow and local storage are not changed.
+- **Measurable difference:** Reduce visible primary navigation from five items to three (Create, Assets, Resources); hide API/draft/version chrome and quality diagnostics from the ordinary view while preserving internal generation checks; keep Harness/provider controls behind a native disclosure; give the right result stage 75% of a 1280 px desktop viewport; leave the preview and session composer visible in the ordinary view.
+- **Success evidence:** Desktop browser check confirms a three-item sidebar, collapsed and expanded navigation, uncluttered preview/result stage, visible bottom session composer, working creation navigation, and reachable Harness controls inside a collapsed disclosure. Preserve all existing form and event IDs; check JS syntax, ID uniqueness, and `git diff --check`. Responsive breakpoints are source-reviewed; no separate narrow-viewport capture.
+- **Minimum Core:** Simplify the existing header and navigation; retain the creation panel and media outputs; move current collaboration settings into one collapsed native `<details>` panel and hide the quality diagnostics panel from the ordinary view while preserving internal generation checks. Keep the session composer visible.
+- **Plugin boundaries:** No changes to Skill, API, MCP, media provider, or Harness contracts.
+- **Local-first boundary:** No change to draft, feedback, resource, asset, or provider data flow. Do not transmit prompts or media.
+- **Data classification:** Changed source and UI copy are `Public`; user prompts, imported media, and local profiles remain `Unknown` and local.
+- **GitHub/public release:** No commit or push in this task. A later public release requires a staged diff and release-artifact review.
+- **External transfer:** Public product/reference pages were consulted; no local project or user data was sent.
+- **State/check rule:** Preserve current local/browser state and input IDs; no new persistence, background work, or migration.
+- **Epistemic labels:** Reference patterns are sourced observations; visible information-count change is measurable; claims about preference, adoption, or conversion are not made.
+- **Evolution/rollback:** Bump the app/package version to 0.7.0. Revert this follow-up UI slice to restore v0.6.0 presentation without touching user media or browser storage.
+- **WebUI:** Required — the requested deliverable is the customer-facing workbench.
+- **Simplest implementation:** Existing HTML/CSS/browser JavaScript and native disclosure controls; no dependency or framework change.
+- **Explicitly not building:** A chat-history database, new project model, white-theme redesign, new generation capability, provider setup wizard, or public release.

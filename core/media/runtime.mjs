@@ -1,9 +1,19 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { describeMediaProvider, discoverMediaProviders } from '../../adapters/media/registry.mjs';
 
 const MEDIA_STATES = new Set(['submitted', 'processing', 'completed', 'failed', 'awaiting_assistant']);
+const UPLOAD_TYPES = new Map([
+  ['image/jpeg', { type: 'image', extension: 'jpg' }], ['image/png', { type: 'image', extension: 'png' }],
+  ['image/webp', { type: 'image', extension: 'webp' }], ['image/gif', { type: 'image', extension: 'gif' }],
+  ['image/avif', { type: 'image', extension: 'avif' }], ['video/mp4', { type: 'video', extension: 'mp4' }],
+  ['video/webm', { type: 'video', extension: 'webm' }], ['video/quicktime', { type: 'video', extension: 'mov' }],
+  ['audio/mpeg', { type: 'audio', extension: 'mp3' }], ['audio/wav', { type: 'audio', extension: 'wav' }],
+  ['audio/ogg', { type: 'audio', extension: 'ogg' }], ['audio/mp4', { type: 'audio', extension: 'm4a' }],
+  ['audio/x-wav', { type: 'audio', extension: 'wav' }], ['audio/aac', { type: 'audio', extension: 'aac' }],
+  ['audio/x-m4a', { type: 'audio', extension: 'm4a' }]
+]);
 
 export async function createMediaRuntime(rootDir) {
   const registry = await discoverMediaProviders(rootDir);
@@ -28,6 +38,35 @@ export async function createMediaRuntime(rootDir) {
 
   return {
     listProviders() { return registry.providers.map(describeMediaProvider); },
+    listAssets() {
+      return [...assets.values()]
+        .sort((left, right) => String(right.created_at || '').localeCompare(String(left.created_at || '')))
+        .map(publicAsset);
+    },
+    async importAsset({ data, file_name, mime_type } = {}) {
+      const mimeType = String(mime_type || '').split(';', 1)[0].trim().toLowerCase();
+      const uploadType = UPLOAD_TYPES.get(mimeType);
+      if (!uploadType) throw Object.assign(new TypeError('unsupported_media_type'), { status: 415 });
+      const payload = Buffer.isBuffer(data) ? data : Buffer.from(data || []);
+      if (!payload.length) throw Object.assign(new TypeError('empty_media_file'), { status: 400 });
+      const id = `asset-${randomUUID()}`;
+      const localPath = path.join(mediaDir, `${id}.${uploadType.extension}`);
+      const safeName = sanitizeFileName(file_name, uploadType.extension);
+      await writeFile(localPath, payload, { flag: 'wx' });
+      const stored = {
+        id, type: uploadType.type, mime_type: mimeType, index: 0, local_path: localPath,
+        url: '', file_name: safeName, source: 'uploaded', created_at: new Date().toISOString()
+      };
+      assets.set(id, stored);
+      try {
+        await persistState();
+      } catch (error) {
+        assets.delete(id);
+        await unlink(localPath).catch(() => {});
+        throw error;
+      }
+      return publicAsset(stored);
+    },
     async submit(input = {}) {
       const request = normalizeRequest(input);
       const provider = selectProvider(registry, request);
@@ -150,7 +189,7 @@ async function persistAsset(asset, job, provider, index, { mediaDir, assets }) {
     localPath = path.resolve(asset.local_path);
     if (!isWithin(localPath, mediaDir)) throw new Error('Provider asset path must stay inside the local media directory');
   }
-  const stored = { id, type: job.request.asset_type, mime_type: mimeType, index, local_path: localPath, url: asset.url || '', file_name: `${job.id}-${index + 1}.${extension}` };
+  const stored = { id, type: job.request.asset_type, mime_type: mimeType, index, local_path: localPath, url: asset.url || '', file_name: `${job.id}-${index + 1}.${extension}`, source: 'generated', created_at: new Date().toISOString() };
   assets.set(id, stored);
   return publicAsset(stored);
 }
@@ -177,9 +216,17 @@ function publicAsset(asset) {
     mime_type: asset.mime_type,
     index: asset.index,
     file_name: asset.file_name,
+    source: asset.source || 'generated',
+    created_at: asset.created_at || null,
     preview_url: asset.local_path ? `/v1/media/assets/${asset.id}` : asset.url || null,
     download_url: asset.local_path ? `/v1/media/assets/${asset.id}/download` : asset.url || null
   };
+}
+
+function sanitizeFileName(value, extension) {
+  const basename = path.basename(String(value || 'upload'));
+  const stem = basename.replace(/\.[^.]*$/, '').replace(/[^\p{L}\p{N}._() -]/gu, '_').trim().slice(0, 100) || 'upload';
+  return `${stem}.${extension}`;
 }
 
 function isPlainObject(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
