@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { describeMediaProvider, discoverMediaProviders } from '../../adapters/media/registry.mjs';
@@ -11,6 +11,20 @@ export async function createMediaRuntime(rootDir) {
   const assets = new Map();
   const mediaDir = path.join(rootDir, 'data', 'media');
   await mkdir(mediaDir, { recursive: true });
+  const statePath = path.join(mediaDir, 'runtime-state.json');
+  try {
+    const state = JSON.parse(await readFile(statePath, 'utf8'));
+    for (const job of state.jobs || []) jobs.set(job.id, job);
+    for (const asset of state.assets || []) if (!asset.local_path || isWithin(asset.local_path, mediaDir)) assets.set(asset.id, asset);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const persistState = async () => {
+    const temporaryPath = `${statePath}.${randomUUID()}.tmp`;
+    const payload = JSON.stringify({ version: 1, jobs: [...jobs.values()], assets: [...assets.values()] }, null, 2);
+    await writeFile(temporaryPath, payload, { encoding: 'utf8', flag: 'wx' });
+    await rename(temporaryPath, statePath);
+  };
 
   return {
     listProviders() { return registry.providers.map(describeMediaProvider); },
@@ -32,6 +46,7 @@ export async function createMediaRuntime(rootDir) {
         job.status = 'awaiting_assistant';
         job.message = 'Media provider is not configured. Use the AI assistant fallback or configure the provider locally.';
         job.assistant_prompt = request.prompts.join('\n\n');
+        await persistState();
         return publicJob(job);
       }
       try {
@@ -41,6 +56,7 @@ export async function createMediaRuntime(rootDir) {
         job.status = 'failed';
         job.message = error.message;
       }
+      await persistState();
       return publicJob(job);
     },
     getJob(id) {
@@ -61,6 +77,7 @@ export async function createMediaRuntime(rootDir) {
         job.status = 'failed';
         job.message = error.message;
       }
+      await persistState();
       return publicJob(job);
     },
     getAsset(id) {

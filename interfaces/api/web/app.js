@@ -1,5 +1,5 @@
-import { loadDraft, saveDraft } from './modules/local-state.mjs';
-import { buildDualOutputInput, buildPromptPackage, formatPromptPackageForHarness, isStoryMode } from './prompt-output.mjs';
+import { clearOutputPackage, loadDraft, loadOutputPackage, saveDraft, saveOutputPackage } from './modules/local-state.mjs';
+import { buildDualOutputInput, buildPromptPackage, formatPromptPackageForHarness, isStoryMode, updatePairedShot } from './prompt-output.mjs';
 
 const $ = (selector) => document.querySelector(selector);
 const output = $('#output');
@@ -14,6 +14,7 @@ let realtimeEvents = null;
 let currentSpec = null;
 let promptPackage = null;
 let optimization = null;
+let packageEdited = false;
 let lastValidation = null;
 let lastMessage = null;
 let language = 'zh';
@@ -24,6 +25,11 @@ async function boot() {
   try {
     example = await api('/v1/example');
     setSpec(loadDraft() || example);
+    const savedPackage = loadOutputPackage();
+    if (savedPackage && savedPackage.mode === currentSpec.mode) {
+      packageEdited = Boolean(savedPackage.userEdited);
+      renderPromptPackage(savedPackage);
+    }
     renderLanguage();
     goToStep(1);
     await loadVisualSkills();
@@ -35,7 +41,7 @@ async function boot() {
   }
 }
 
-$('#reset').addEventListener('click', () => { setSpec(example); clearOutput(); validate(); });
+$('#reset').addEventListener('click', () => { setSpec(example); saveDraft(example); clearOutputPackage(); clearOutput(); validate(); });
 $('#validate').addEventListener('click', () => run(validate));
 $('#compile').addEventListener('click', () => run(compile));
 $('#generate').addEventListener('click', () => run(generate));
@@ -66,6 +72,25 @@ $('#prompt-package').addEventListener('click', (event) => {
   if (!button) return;
   run(() => copyPrompt(promptTextForCopy(button.dataset.copyPrompt), button));
 });
+$('#prompt-package').addEventListener('input', (event) => {
+  const field = event.target.closest('[data-shot-field]');
+  if (!field || !promptPackage?.videoStoryboard) return;
+  const shotId = field.dataset.shotId;
+  const fieldName = field.dataset.shotField;
+  const patch = fieldName === 'imagePrompt'
+    ? { imagePrompt: field.value }
+    : fieldName === 'durationSeconds'
+      ? { durationSeconds: Number(field.value) }
+      : { [fieldName]: field.value };
+  updatePairedShot(promptPackage, shotId, patch);
+  promptPackage.userEdited = true;
+  promptPackage.userEditedSpecSignature = JSON.stringify(readSpec());
+  packageEdited = true;
+  saveOutputPackage(promptPackage);
+});
+$('#prompt-package').addEventListener('change', (event) => {
+  if (event.target.matches('[data-shot-field]')) renderPromptPackage(promptPackage);
+});
 $('#use-prompt').addEventListener('click', () => {
   const compiled = formatPromptPackageForHarness(promptPackage) || (output.textContent.startsWith('等待编译') ? '' : output.textContent);
   $('#harness-prompt').value = compiled ? `${t('harnessReviewIntro')}\n\n${compiled}` : t('harnessReviewEmpty');
@@ -85,6 +110,10 @@ async function compile() {
   if (validation.status !== 'PASS') return;
   const providerName = $('#provider').value;
   const spec = readSpec();
+  if (packageEdited && promptPackage?.mode === spec.mode && promptPackage.userEditedSpecSignature === JSON.stringify(spec)) {
+    showMessage(t('usingEditedStoryboard'));
+    return { provider: providerName, prompt: output.textContent, package: promptPackage, edited: true };
+  }
   const cacheKey = `${language}:${providerName}:${JSON.stringify(spec)}`;
   const cached = compileCache.get(cacheKey);
   if (cached) {
@@ -96,6 +125,7 @@ async function compile() {
   const result = await api('/v1/compile', { provider: providerName, spec, language });
   const compiledPrompt = result.prompt || JSON.stringify(result, null, 2);
   const packageResult = await createPromptPackage(spec, compiledPrompt);
+  packageEdited = false;
   output.textContent = compiledPrompt;
   renderPromptPackage(packageResult);
   compileCache.set(cacheKey, { prompt: compiledPrompt, package: packageResult });
@@ -473,6 +503,8 @@ function setPath(object, path, value) {
 
 function clearOutput() {
   promptPackage = null;
+  packageEdited = false;
+  clearOutputPackage();
   optimization = null;
   output.textContent = t('outputEmpty');
   renderPromptPackage({ mode: 'single_image', imagePrompts: [], videoStoryboard: null });
@@ -489,12 +521,13 @@ function clearOutput() {
 
 function renderPromptPackage(nextPackage) {
   promptPackage = nextPackage;
+  if (nextPackage?.imagePrompts?.length || nextPackage?.videoStoryboard) saveOutputPackage(nextPackage);
   const imagePrompts = nextPackage?.imagePrompts || [];
   $('#image-count').textContent = language === 'zh' ? `${imagePrompts.length} 张` : `${imagePrompts.length} image${imagePrompts.length === 1 ? '' : 's'}`;
   $('#image-prompts').innerHTML = imagePrompts.length ? imagePrompts.map((item) => `
     <article class="prompt-card">
       <div class="prompt-card-head"><h3>${escapeHtml(item.title)}</h3><button class="quiet" data-copy-prompt="${escapeHtml(item.id)}">${escapeHtml(t('copyImagePrompt'))}</button></div>
-      <pre class="image-prompt">${escapeHtml(item.prompt)}</pre>
+      <textarea class="image-prompt shot-edit" aria-label="${escapeHtml(t('editImagePrompt'))}" data-shot-id="${escapeHtml(item.shotId || '')}" data-shot-field="imagePrompt">${escapeHtml(item.prompt)}</textarea>
       ${item.negativePrompt ? `<div class="negative-prompt"><span>${escapeHtml(t('negativePrompt'))}</span>${escapeHtml(item.negativePrompt)}</div>` : ''}
     </article>`).join('') : `<p class="empty-output">${escapeHtml(t('waitingCompile'))}</p>`;
 
@@ -509,15 +542,19 @@ function renderPromptPackage(nextPackage) {
     `<span class="plan-chip">${escapeHtml(t('openingHook'))} ${escapeHtml(plan.hook_seconds)} ${escapeHtml(t('seconds'))}</span>`,
     `<span class="plan-chip">${escapeHtml(plan.scene?.mode === 'random' ? t('randomScene') : plan.scene?.mode === 'auto' ? t('autoScene') : t('selectedScene'))}${escapeHtml(language === 'en' ? ': ' : '：')}${escapeHtml(plan.scene?.selected || '')}</span>`,
     plan.scene?.transitions?.length ? `<span class="plan-chip">${escapeHtml(t('spaceSwitches'))} ${escapeHtml(plan.scene.transitions.length)}</span>` : '',
+    plan.shot_budget?.reasons?.length ? `<small class="plan-guidance">${escapeHtml(t('planningBasis'))}${escapeHtml(language === 'en' ? ': ' : '：')}${escapeHtml((language === 'en' ? plan.shot_budget.reasons_en : plan.shot_budget.reasons).join(' · '))}</small>` : '',
+    plan.narrative_beats?.length ? `<small class="plan-guidance">${escapeHtml(t('narrativeBeats'))}${escapeHtml(language === 'en' ? ': ' : '：')}${escapeHtml(plan.narrative_beats.map((beat) => beat.text).join(' → '))}</small>` : '',
     plan.guidance?.length ? `<small class="plan-guidance">${escapeHtml(t('platformGuidance'))}${escapeHtml(language === 'en' ? ': ' : '：')}${escapeHtml(plan.guidance.join(' · '))}</small>` : ''
   ].join('') : '';
   $('#video-storyboard-prompt').textContent = storyboard?.prompt || t('storyboardEmpty');
   $('#storyboard-shots').innerHTML = storyboard?.shots?.length ? storyboard.shots.map((shot) => `
-    <article class="shot-card">
+    <article class="shot-card ${shot.needs_regeneration ? 'stale' : ''}">
       <div><strong>${escapeHtml(t('shotItem'))} ${escapeHtml(shot.order)} · ${escapeHtml(frameRoleLabel(shot.frame_role))}</strong><span>${escapeHtml(shot.duration_seconds)} ${escapeHtml(t('seconds'))}</span></div>
-      <p>${escapeHtml(shot.visual_action)}</p>
-      <small class="shot-transition">${escapeHtml(shot.transition)}</small>
-      <small>${escapeHtml(shot.camera)}</small>
+      ${shot.needs_regeneration ? `<small class="stale-label">${escapeHtml(t('needsRegeneration'))}</small>` : ''}
+      <label>${escapeHtml(t('editAction'))}<textarea class="shot-field" data-shot-id="${escapeHtml(shot.id)}" data-shot-field="visualAction">${escapeHtml(shot.visual_action)}</textarea></label>
+      <label>${escapeHtml(t('editCamera'))}<textarea class="shot-field" data-shot-id="${escapeHtml(shot.id)}" data-shot-field="camera">${escapeHtml(shot.camera)}</textarea></label>
+      <label>${escapeHtml(t('editTransition'))}<textarea class="shot-field" data-shot-id="${escapeHtml(shot.id)}" data-shot-field="transition">${escapeHtml(shot.transition)}</textarea></label>
+      <label>${escapeHtml(t('shotDuration'))}<input class="shot-field" type="number" min="1" max="60" value="${escapeHtml(shot.duration_seconds)}" data-shot-id="${escapeHtml(shot.id)}" data-shot-field="durationSeconds"></label>
     </article>`).join('') : '';
 }
 
@@ -597,8 +634,8 @@ function escapeHtml(value) {
 }
 
 const translations = {
-  zh: { tagline: '好画面不是生成出来的，是决定出来的。', creativeIntent: '创作意图', storyDirector: '故事导演', artDirector: '艺术指导', cinematicDirector: '镜头导演', continuity: '连续性', promptCompiler: '提示词编译', principle: 'Prompt 只是最后一步。先决定意义、表演、证据与镜头，再交给模型执行。', quality: '决策检查', workspace: '视觉导演工作台', imagePrompts: '图片 Prompt', videoStoryboard: '视频分镜 Prompt', canonicalPrompt: '查看 Canonical Prompt 底稿', capability: '使用能力', characterType: '人物类型', characterIdentity: '人物身份锚点', characterAppearance: '外观一致性锚点', characterCostume: '服装/材质', performanceAnchor: '动作/姿态锚点', sceneMode: '空间策略', sceneOptions: '空间序列 / 候选地点（逗号分隔）', sceneSeed: '随机种子', platform: '自媒体策略', duration: '视频时长（秒）', intent: '创作意图', theme: '主题', emotion: '情绪弧线', moment: '决定性瞬间', medium: '视觉媒介', location: '场景地点', shot: '镜头景别', ratio: '画面比例', avoid: '避免元素（逗号分隔）', reset: '恢复示例', validate: '运行三道 Gate', compile: '编译 Prompt', generate: '生成图像', preview: '生成预览', previewEmpty: '接入文生图服务后，生成结果将在这里显示', generating: '生成中…', selectImageProvider: '请选择已接入的 OpenAI 文生图 Provider。', noPreview: '生成服务没有返回可预览图像。', generated: '图像已生成并载入预览。' },
-  en: { tagline: 'Great images are decided before they are generated.', creativeIntent: 'Creative Intent', storyDirector: 'Story Director', artDirector: 'Art Director', cinematicDirector: 'Cinematic Director', continuity: 'Continuity', promptCompiler: 'Prompt Compiler', principle: 'The prompt is the final step. Decide meaning, performance, evidence, and camera before execution.', quality: 'Decision Check', workspace: 'Visual Director Workspace', imagePrompts: 'Image Prompts', videoStoryboard: 'Video Storyboard Prompt', canonicalPrompt: 'View Canonical Prompt base', capability: 'Use capability', characterType: 'Character type', characterIdentity: 'Character identity anchor', characterAppearance: 'Appearance continuity anchor', characterCostume: 'Wardrobe / material', performanceAnchor: 'Action / pose anchor', sceneMode: 'Space strategy', sceneOptions: 'Space sequence / candidate places (comma-separated)', sceneSeed: 'Random seed', platform: 'Short-video strategy', duration: 'Video duration (seconds)', intent: 'Creative intent', theme: 'Theme', emotion: 'Emotional arc', moment: 'Decisive moment', medium: 'Visual medium', location: 'Location', shot: 'Shot size', ratio: 'Aspect ratio', avoid: 'Avoid (comma-separated)', reset: 'Restore example', validate: 'Run three gates', compile: 'Compile prompt', generate: 'Generate image', preview: 'Generated preview', previewEmpty: 'Generated images will appear here after an image provider is connected', generating: 'Generating…', selectImageProvider: 'Select the connected OpenAI image provider first.', noPreview: 'The provider returned no previewable image.', generated: 'Image generated and loaded into preview.' }
+  zh: { tagline: '好画面不是生成出来的，是决定出来的。', creativeIntent: '创作意图', storyDirector: '故事导演', artDirector: '艺术指导', cinematicDirector: '镜头导演', continuity: '连续性', promptCompiler: '提示词编译', principle: 'Prompt 只是最后一步。先决定意义、表演、证据与镜头，再交给模型执行。', quality: '决策检查', workspace: '视觉导演工作台', imagePrompts: '图片 Prompt', videoStoryboard: '视频分镜 Prompt', canonicalPrompt: '查看 Canonical Prompt 底稿', capability: '使用能力', characterType: '人物类型', characterIdentity: '人物身份锚点', characterAppearance: '外观一致性锚点', characterCostume: '服装/材质', performanceAnchor: '动作/姿态锚点', sceneMode: '空间策略', sceneOptions: '空间序列 / 候选地点（逗号分隔）', sceneSeed: '随机种子', platform: '自媒体策略', duration: '视频时长（秒）', intent: '创作意图', theme: '主题', emotion: '情绪弧线', moment: '决定性瞬间', medium: '视觉媒介', location: '场景地点', shot: '镜头景别', ratio: '画面比例', avoid: '避免元素（逗号分隔）', reset: '恢复示例', validate: '运行三道 Gate', compile: '编译 Prompt', generate: '生成图像', preview: '生成预览', previewEmpty: '接入文生图服务后，生成结果将在这里显示', generating: '生成中…', selectImageProvider: '请选择已接入的 OpenAI 文生图 Provider。', noPreview: '生成服务没有返回可预览图像。', generated: '图像已生成并载入预览。', planningBasis: '镜头规划依据', narrativeBeats: '识别的叙事节拍', editImagePrompt: '编辑图片提示词', editAction: '画面动作', editCamera: '摄影机', editTransition: '转场', shotDuration: '镜头时长（秒）', needsRegeneration: '内容已更改，相关生成结果需要重新生成' },
+  en: { tagline: 'Great images are decided before they are generated.', creativeIntent: 'Creative Intent', storyDirector: 'Story Director', artDirector: 'Art Director', cinematicDirector: 'Cinematic Director', continuity: 'Continuity', promptCompiler: 'Prompt Compiler', principle: 'The prompt is the final step. Decide meaning, performance, evidence, and camera before execution.', quality: 'Decision Check', workspace: 'Visual Director Workspace', imagePrompts: 'Image Prompts', videoStoryboard: 'Video Storyboard Prompt', canonicalPrompt: 'View Canonical Prompt base', capability: 'Use capability', characterType: 'Character type', characterIdentity: 'Character identity anchor', characterAppearance: 'Appearance continuity anchor', characterCostume: 'Wardrobe / material', performanceAnchor: 'Action / pose anchor', sceneMode: 'Space strategy', sceneOptions: 'Space sequence / candidate places (comma-separated)', sceneSeed: 'Random seed', platform: 'Short-video strategy', duration: 'Video duration (seconds)', intent: 'Creative intent', theme: 'Theme', emotion: 'Emotional arc', moment: 'Decisive moment', medium: 'Visual medium', location: 'Location', shot: 'Shot size', ratio: 'Aspect ratio', avoid: 'Avoid (comma-separated)', reset: 'Restore example', validate: 'Run three gates', compile: 'Compile prompt', generate: 'Generate image', preview: 'Generated preview', previewEmpty: 'Generated images will appear here after an image provider is connected', generating: 'Generating…', selectImageProvider: 'Select the connected OpenAI image provider first.', noPreview: 'The provider returned no previewable image.', generated: 'Image generated and loaded into preview.', planningBasis: 'Shot planning basis', narrativeBeats: 'Detected narrative beats', editImagePrompt: 'Edit image prompt', editAction: 'Visual action', editCamera: 'Camera', editTransition: 'Transition', shotDuration: 'Shot duration (seconds)', needsRegeneration: 'Changed; related generated media needs regeneration' }
 };
 Object.assign(translations.zh, {
   consistencyBase: '一致性底座', consistencyLocked: '锁定后贯穿所有图片与分镜', productIdentity: '产品身份', productAppearance: '产品外观', productMaterial: '产品材质 / 标记', productIdentityPlaceholder: '例如：白色无线耳机 Pro · 型号 A01', productAppearancePlaceholder: '例如：圆角方盒、短柄、银色触控区', productMaterialPlaceholder: '例如：磨砂塑料、黑色 Logo、不可改变的细节', optimize: '一键优化', optimizing: '优化中…', optimizationLocalNote: '本地保留原文，先给出导演版建议，确认后再采用。', optimizationEyebrow: '创意优化', optimizationTitle: '导演版创意', showOriginal: '查看客户原始创意', applyOptimization: '采用优化', restoreOriginal: '恢复原始', copyOptimization: '复制导演版', enterIntent: '请先输入客户的创意内容。', optimizationEmpty: '请先运行一键优化。', optimizationReady: '导演版创意已生成，原文仍已保留。', optimizationApplied: '已采用导演版创意，原文仍可从优化面板查看。', originalRestored: '已恢复客户原始创意。'
@@ -606,8 +643,8 @@ Object.assign(translations.zh, {
 Object.assign(translations.en, {
   consistencyBase: 'Consistency base', consistencyLocked: 'Locked across every image and storyboard shot', productIdentity: 'Product identity', productAppearance: 'Product appearance', productMaterial: 'Material / markings', productIdentityPlaceholder: 'e.g. White Wireless Headphones Pro · Model A01', productAppearancePlaceholder: 'e.g. rounded case, short stem, silver touch panel', productMaterialPlaceholder: 'e.g. matte plastic, black logo, immutable details', optimize: 'Optimize once', optimizing: 'Optimizing…', optimizationLocalNote: 'The original stays local; review the director version before applying it.', optimizationEyebrow: 'Creative optimization', optimizationTitle: 'Director version', showOriginal: 'View customer original', applyOptimization: 'Apply optimization', restoreOriginal: 'Restore original', copyOptimization: 'Copy director version', enterIntent: 'Enter the customer creative first.', optimizationEmpty: 'Run the one-click optimizer first.', optimizationReady: 'Director version ready; the original is preserved.', optimizationApplied: 'Director version applied; the original remains available in the optimization panel.', originalRestored: 'Customer original restored.'
 });
-Object.assign(translations.zh, { stepReady: '已进入此阶段', continuityNote: '连续性检查会在右侧 Gate 区域运行，确保角色、风格与世界状态保持一致。', compilerNote: '提示词将在通过三道 Gate 后编译，并可发送给已启用的 Harness 或文生图 Provider。' });
-Object.assign(translations.en, { stepReady: 'This stage is ready', continuityNote: 'Continuity checks run in the Gate panel to keep character, style, and world state consistent.', compilerNote: 'The prompt is compiled after the three gates and can be sent to an enabled Harness or image provider.' });
+Object.assign(translations.zh, { stepReady: '已进入此阶段', continuityNote: '连续性检查会在右侧 Gate 区域运行，确保角色、风格与世界状态保持一致。', compilerNote: '提示词将在通过三道 Gate 后编译，并可发送给已启用的 Harness 或文生图 Provider。', planningBasis: '镜头规划依据', narrativeBeats: '识别的叙事节拍', editImagePrompt: '编辑图片提示词', editAction: '画面动作', editCamera: '摄影机', editTransition: '转场', shotDuration: '镜头时长（秒）', needsRegeneration: '内容已更改，相关生成结果需要重新生成', usingEditedStoryboard: '正在使用你编辑后的分镜' });
+Object.assign(translations.en, { stepReady: 'This stage is ready', continuityNote: 'Continuity checks run in the Gate panel to keep character, style, and world state consistent.', compilerNote: 'The prompt is compiled after the three gates and can be sent to an enabled Harness or image provider.', planningBasis: 'Shot planning basis', narrativeBeats: 'Detected narrative beats', editImagePrompt: 'Edit image prompt', editAction: 'Visual action', editCamera: 'Camera', editTransition: 'Transition', shotDuration: 'Shot duration (seconds)', needsRegeneration: 'Changed; related generated media needs regeneration', usingEditedStoryboard: 'Using your edited storyboard' });
 
 Object.assign(translations.zh, {
   localApi: '本地 API', localDraft: '本地草稿', localSaved: '本地已保存', autoChecking: '自动检查中', directingFlow: '导演流程', corePrinciple: '核心原则', directorInput: '导演输入', mode: '模式', singleImage: '单图', storySequence: '连续故事', storyboard: '视频分镜', provider: 'Provider', genericProvider: '通用', humanCharacter: '人物', anthropomorphicCharacter: '拟人化人物', characterIdentityPlaceholder: '例如：elderly-man-01', characterAppearancePlaceholder: '例如：银发、瘦脸、深色外套、左耳缺口', performanceAnchorPlaceholder: '例如：半转身，重心稳定，右手轻触墙面',

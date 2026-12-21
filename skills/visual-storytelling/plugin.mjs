@@ -53,11 +53,11 @@ function createShot({ shot, plan, world, character, characterAnchor, characterTy
     : isEnd
       ? t(`${characterAnchor}沿着上一镜头的姿态自然完成动作：${actionAnchor}。${core.afterglow}。`, `${characterAnchor} completes the action naturally from the previous pose: ${actionAnchor}. ${core.afterglow}.`)
       : t(`动作从上一镜头自然延续，${characterAnchor}保持身份、体态和视线一致；${performanceAnchor}，逐步靠近决定性瞬间。`, `Continue the action naturally from the previous shot; ${characterAnchor} keeps the same identity, body, and eyeline; ${performanceAnchor}, gradually approaching the decisive moment.`);
-  const camera = isStart
+  const camera = shot.camera_direction || (isStart
     ? t('固定近景，留出大面积呼吸空间，先建立人物与环境关系。', 'A locked close view with generous breathing space, first establishing the character and environment.')
     : isEnd
       ? t('停留在决定性关键帧，保持人物比例、服装、视线和构图连续。', 'Hold on the decisive keyframe, preserving character scale, wardrobe, eyeline, and composition.')
-      : t('沿上一镜头的运动方向做微幅跟随，不增加新的主体，不打断人物动作。', 'Follow the previous movement direction with a restrained drift; add no new subject and do not break the character action.');
+      : t('沿上一镜头的运动方向做微幅跟随，不增加新的主体，不打断人物动作。', 'Follow the previous movement direction with a restrained drift; add no new subject and do not break the character action.'));
   return {
     id: shot.id,
     order: shot.order,

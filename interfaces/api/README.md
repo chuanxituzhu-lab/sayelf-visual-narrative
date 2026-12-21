@@ -27,7 +27,7 @@ Default address: `http://127.0.0.1:4174`.
 - `GET /v1/media/assets/:id` — local inline preview when an asset is available.
 - `GET /v1/media/assets/:id/download` — local single-asset download.
 
-`Dual Output` 的故事规划会按故事复杂度、时长和 `platform_profile` 动态决定 2–6 个镜头，并支持 `scene_mode` (`auto`/`selected`/`random`)、`scene_options`、`scene_sequence`、`scene_seed`、人物一致性锚点和自然动作接续规则。`auto` 会按空间序列为镜头分配旷野、室内、舞台等地点，并在不同地点之间生成动作/视线/声音桥接；连续性检查只在同一地点时检查世界空间规则。平台配置是本地启发式策略模板，不是平台算法结果保证。
+`Dual Output` 的故事规划会按故事复杂度、时长和 `platform_profile` 动态决定 2–6 个镜头，并支持 `scene_mode` (`auto`/`selected`/`random`)、`scene_options`、`scene_sequence`、`scene_seed`、人物一致性锚点和自然动作接续规则。系统按每镜叙事角色、动作、空间尺度和主体高度，自动匹配单一焦段值、景别、机位高度/角度与运镜，并输出匹配依据；这些是生成默认值，可手动编辑，不是不可更改的拍摄限制。图片提示词与视频分镜共用该镜头决定。`auto` 会按空间序列为镜头分配旷野、室内、舞台等地点，并在不同地点之间生成动作/视线/声音桥接；连续性检查只在同一地点时检查世界空间规则。平台配置是本地启发式策略模板，不是平台算法结果保证。
 
 `consistency_state` 是所有 Skill、图片 Prompt 和视频分镜共用的底座，包含产品、人物/拟人化人物、Style DNA、世界、动作、摄影机和叙事关系。产品与人物是锁定锚点；场景、镜头和动作推进是可变化层。WebUI 的“一键优化”默认只在本地整理创意，不需要 API Key，采用前必须由用户确认。
 

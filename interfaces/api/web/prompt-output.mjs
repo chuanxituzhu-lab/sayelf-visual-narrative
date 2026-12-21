@@ -85,15 +85,20 @@ export function buildPromptPackage({ spec, compiledPrompt, dualOutput = null, pl
   const basePrompt = canonicalPrompt || imagePrompt.prompt;
   const negativePrompt = imagePrompt.negative_prompt || '';
   const continuity = storyboard.continuity_anchor || imagePrompt.keyframe?.continuity_anchor || '';
-  const imagePrompts = storyboard.shots.map((shot, index) => ({
-    id: shot.id || `image-${index + 1}`,
-    order: shot.order || index + 1,
-    shotId: shot.id || `shot-${index + 1}`,
-    title: `${imagePlatform ? `${imagePlatform} · ` : ''}${label('Story image', locale)} ${shot.order || index + 1} · ${frameRoleLabel(shot.frame_role, locale)}`,
-    prompt: [basePrompt, `${label('Story shot', locale)} ${shot.order || index + 1}: ${shot.visual_action}`, `${label('Still-frame composition', locale)}: ${shot.camera}`, continuity ? `${label('Continuity anchor', locale)}: ${continuity}` : ''].filter(Boolean).join('\n'),
-    negativePrompt,
-    platform: imagePlatform
-  }));
+  const imagePrompts = storyboard.shots.map((shot, index) => {
+    const prompt = [basePrompt, `${label('Story shot', locale)} ${shot.order || index + 1}: ${shot.visual_action}`, `${label('Still-frame composition', locale)}: ${shot.camera}`, continuity ? `${label('Continuity anchor', locale)}: ${continuity}` : ''].filter(Boolean).join('\n');
+    const id = shot.id || `shot-${index + 1}`;
+    return {
+      id,
+      order: shot.order || index + 1,
+      shotId: id,
+      title: `${imagePlatform ? `${imagePlatform} · ` : ''}${label('Story image', locale)} ${shot.order || index + 1} · ${frameRoleLabel(shot.frame_role, locale)}`,
+      prompt,
+      negativePrompt,
+      platform: imagePlatform,
+      generatedSignature: [shot.visual_action, shot.camera, shot.transition, shot.duration_seconds, prompt].join('|')
+    };
+  });
   if (imagePrompts.length !== storyboard.shots.length) throw new Error('Image prompt count must match video storyboard shot count');
   return {
     contractVersion: 'visual-output-package/1.0',
@@ -104,6 +109,37 @@ export function buildPromptPackage({ spec, compiledPrompt, dualOutput = null, pl
     language: locale,
     videoStoryboard: { ...storyboard, planning, prompt: formatVideoStoryboard(storyboard, planning, locale) }
   };
+}
+
+export function updatePairedShot(promptPackage, shotId, patch = {}) {
+  if (!promptPackage?.videoStoryboard || !Array.isArray(promptPackage.imagePrompts)) throw new Error('A story prompt package is required');
+  const shot = promptPackage.videoStoryboard.shots.find((item) => item.id === shotId);
+  const image = promptPackage.imagePrompts.find((item) => item.shotId === shotId);
+  if (!shot || !image) throw new Error(`No paired image/video shot found for ${shotId}`);
+  if (typeof patch.visualAction === 'string') {
+    const oldAction = shot.visual_action;
+    shot.visual_action = patch.visualAction;
+    const actionLabel = promptPackage.language === 'en' ? 'Story shot' : promptPackage.language === 'bilingual' ? '故事镜头 / Story shot' : '故事镜头';
+    const actionPrefix = `${actionLabel} ${shot.order}: `;
+    if (image.prompt.includes(`${actionPrefix}${oldAction}`)) image.prompt = image.prompt.replace(`${actionPrefix}${oldAction}`, `${actionPrefix}${patch.visualAction}`);
+  }
+  if (typeof patch.camera === 'string') {
+    const cameraLabel = promptPackage.language === 'en' ? 'Still-frame composition' : promptPackage.language === 'bilingual' ? '静帧构图 / Still-frame composition' : '静帧构图';
+    const oldCamera = `${cameraLabel}: ${shot.camera}`;
+    shot.camera = patch.camera;
+    if (image.prompt.includes(oldCamera)) image.prompt = image.prompt.replace(oldCamera, `${cameraLabel}: ${patch.camera}`);
+  }
+  if (typeof patch.transition === 'string') shot.transition = patch.transition;
+  if (typeof patch.durationSeconds === 'number' && Number.isFinite(patch.durationSeconds) && patch.durationSeconds > 0) shot.duration_seconds = Math.round(patch.durationSeconds);
+  if (typeof patch.imagePrompt === 'string') image.prompt = patch.imagePrompt;
+  const priorSignature = shot.generated_signature || image.generatedSignature || '';
+  const nextSignature = [shot.visual_action, shot.camera, shot.transition, shot.duration_seconds, image.prompt].join('|');
+  shot.generated_signature = priorSignature || nextSignature;
+  shot.needs_regeneration = Boolean(priorSignature && priorSignature !== nextSignature);
+  promptPackage.videoStoryboard.duration_seconds = promptPackage.videoStoryboard.shots.reduce((sum, item) => sum + item.duration_seconds, 0);
+  if (promptPackage.videoStoryboard.planning) promptPackage.videoStoryboard.planning.duration_seconds = promptPackage.videoStoryboard.duration_seconds;
+  promptPackage.videoStoryboard.prompt = formatVideoStoryboard(promptPackage.videoStoryboard, promptPackage.videoStoryboard.planning, promptPackage.language);
+  return promptPackage;
 }
 
 export function formatVideoStoryboard(storyboard, planning = null, language = 'zh') {
