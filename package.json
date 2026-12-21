@@ -1,6 +1,6 @@
 {
   "name": "sayelf-visual-narrative",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "AI visual directing skill: decide before generating.",
   "type": "module",
   "license": "MIT",

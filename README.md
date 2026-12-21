@@ -96,7 +96,7 @@ node interfaces/cli/index.mjs compile examples/single-image/input.json --provide
 
 The project keeps provider credentials outside VisualSpec and outside repository files.
 
-## v0.3.0 · Dual Output Contract v1.0
+## v0.4.0 · Dual Output Contract v1.0
 
 The repository now exposes a provider-independent visual narrative contract:
 
