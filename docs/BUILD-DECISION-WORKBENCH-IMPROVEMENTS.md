@@ -159,3 +159,24 @@
 - **WebUI:** Not required — this change updates director reasoning only.
 - **Simplest implementation:** Markdown guidance plus release metadata; reuse existing VisualSpec fields and leave code behavior unchanged.
 - **Explicitly not building:** A new narrative schema, plot requirement for still images, fixed duration/shot count, interpretation scoring, or automatic story generation.
+
+## Follow-up change · make video change serve the core meaning
+
+- **Real task:** Clarify that a complete video's central meaning and the value it carries define its purpose; changing events, actions, and transitions are means used to express or realize it.
+- **Closest local solutions:** The v0.9.0 Skill already requires one central meaning and says video beats serve, reveal, or deepen it; the craft reference already connects shot purpose to visible evidence. The gap is explicit causal alignment and a meaningful ending.
+- **Step 0:** Improve — make the existing rule more testable without adding a new narrative model.
+- **Closest ecosystem:** The targeted GitHub search returned no precise match. The prior review's compact per-shot purpose pattern in `beyondsumi` remains relevant; existing VisualSpec story intent/beat/action/transition fields are sufficient.
+- **Principle profile:** P01, P02, P03, P06, P07, P08, P15, and P16 `mandatory`; P09–P14 and P17 `not_applicable` because no rendering, model, Harness, or workbench change occurs.
+- **Measurable difference:** Every important video action, turn, or transition must advance, reveal, test, or realize the central meaning; the ending must earn or crystallize it. Changes with no effect on meaning or audience understanding/feeling are removed or combined. Metaphor remains valid and no moralizing caption is required.
+- **Success evidence:** Both Skill entrypoints and the craft reference state the purpose/means relation and provide a beat-level check. Skill validators, version/manifest checks, and staged public-diff review pass.
+- **Minimum Core:** Update root/nested Skill guidance, the craft reference, release notes, and this decision record. Bump Skill to 0.4.0, plugin to 0.7.0, and package/service to 0.10.0.
+- **Plugin boundaries:** No new plugin or contract field; the director Skill expresses this meaning rule through existing story/action/transition fields.
+- **Local-first boundary:** Only user-supplied creative guidance is written as public documentation; no private prompt, media, or asset is introduced.
+- **Data classification:** Changed Skills/docs/metadata are `Public`; any customer creative input remains `Unknown` and excluded from the repository patch.
+- **GitHub/public release:** Push after reviewing the staged diff, checking for credentials and local paths, and verifying the exact commit; prior Work-mode authorization for direct pushes applies.
+- **State/check rule:** No new state or persistence. Revisit if the causal test suppresses a deliberate poetic/abstract sequence; in that case retain it only when its meaningful relation is made legible.
+- **Epistemic labels:** The purpose/means model is a distilled design rule from the user's principle, not a guarantee of one identical viewer interpretation.
+- **Evolution/rollback:** Revert this follow-up to restore v0.9.0 Skill wording and metadata.
+- **WebUI:** Not required — the work changes director reasoning only.
+- **Simplest implementation:** Strengthen Markdown decision checks and release metadata; no runtime logic or dependencies.
+- **Explicitly not building:** Fixed beat templates, mandatory linear causality, moral captions, new schema fields, or audience-response prediction.

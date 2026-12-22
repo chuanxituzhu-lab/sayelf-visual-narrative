@@ -34,7 +34,7 @@ const staticFiles = new Map([
 const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && req.url === '/health') {
-      return json(res, 200, { ok: true, service: 'sayelf-visual-narrative', version: '0.9.0' });
+      return json(res, 200, { ok: true, service: 'sayelf-visual-narrative', version: '0.10.0' });
     }
 
     if (req.method === 'GET' && req.url === '/v1/example') {

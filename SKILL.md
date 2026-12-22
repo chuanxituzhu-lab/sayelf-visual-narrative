@@ -5,7 +5,7 @@ description: Turn creative intent into director-led VisualSpec decisions, valida
 
 # Visual Narrative Director
 
-> Skill version: 0.3.0
+> Skill version: 0.4.0
 
 ## Principle
 
@@ -13,11 +13,12 @@ description: Turn creative intent into director-led VisualSpec decisions, valida
 
 Do not jump directly from user intent to a polished prompt. First construct and validate a canonical visual specification.
 Every image and video must communicate one central idea, truth, or realization, either directly or through metaphor. A still tells its story in one complete, readable moment; a video lets action and change reveal or deepen that same meaning. Duration changes pacing and detail, never this requirement. A viewer should be able to put the central meaning into one sentence, even when the image invites more than one interpretation.
+In video, the central meaning and the value it carries define the purpose; changes are the means. Each important action, turn, or transition must advance, reveal, test, or realize that meaning. Let the ending earn or crystallize it. Remove changes that add activity without advancing the meaning or changing what the audience understands or feels; do not flatten metaphor into a slogan.
 
 ## Required execution order
 
 1. Interpret intent and state its central meaning in one sentence.
-2. Create story decisions: intent, theme, beat, decisive moment. For a still, make one image carry the meaning; for video, make every beat serve, reveal, or deepen it.
+2. Create story decisions: intent, theme, beat, decisive moment. For a still, make one image carry the meaning; for video, define the purpose of important changes and make every beat serve, reveal, test, or realize that same meaning.
 3. Create art-direction decisions: visual philosophy, style DNA, shape/material/color strategy, complexity budget.
 4. Create cinematic decisions: performance, visible evidence, blocking, eyeline, information route, camera, lighting.
 5. Run Director Gate.

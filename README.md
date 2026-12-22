@@ -65,7 +65,7 @@ node interfaces/cli/index.mjs compile examples/single-image/input.json
 
 ## Repository status
 
-`v0.9.0` — local-first visual narrative runtime and Visual Narrative Director Skill.
+`v0.10.0` — local-first visual narrative runtime and Visual Narrative Director Skill.
 
 ## License
 
@@ -95,6 +95,10 @@ node interfaces/cli/index.mjs compile examples/single-image/input.json --provide
 - `openai` — compiles to the OpenAI Images API and can generate images when `OPENAI_API_KEY` is present.
 
 The project keeps provider credentials outside VisualSpec and outside repository files.
+
+## v0.10.0 · Meaning as the end, change as the means
+
+Video changes now have a causal job: important actions, turns, and transitions advance, reveal, test, or realize the same central meaning and the value it carries. The ending earns or crystallizes it. This keeps activity from replacing the story while preserving metaphor and poetic openness.
 
 ## v0.9.0 · One story at any duration
 

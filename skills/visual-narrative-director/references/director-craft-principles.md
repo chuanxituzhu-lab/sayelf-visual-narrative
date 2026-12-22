@@ -8,9 +8,10 @@ Every image or video must communicate one central idea, truth, or realization, d
 
 - State the central meaning in one sentence before composing prompts or shots. Keep one governing idea; supporting details may enrich it but should not compete as separate messages.
 - For a still, choose one decisive, readable moment and visible evidence (gesture, object, relation, light, space, or metaphor) that carries the meaning without depending on unseen events.
-- For video, let the action, change, and ending serve, reveal, or deepen that same meaning. Short duration changes pacing and information density, not the obligation to communicate.
+- For video, treat its central meaning and the value it carries as the purpose; changes are the means. Each important action, turn, or transition should advance, reveal, test, or realize it. Keep a causal or legible poetic relation between changes; remove activity that adds no meaning or changes no audience understanding/feeling.
+- Let the ending earn or crystallize the meaning through consequence, recognition, or image. Do not tack on a moralizing explanation unless requested. Short duration changes pacing and information density, not the obligation to communicate.
 - Keep metaphor and emotional ambiguity when requested. The viewer need not agree on every interpretation, but should be able to sense what the image/video is saying or asking.
-- Check: can a viewer restate the central meaning in one sentence after seeing the work? If not, simplify competing ideas or make the visual evidence clearer.
+- Check: can a viewer restate the central meaning in one sentence after seeing the work? For every important video change, can the director say how it advances, reveals, tests, or realizes that meaning? If not, simplify competing ideas, strengthen the causal relation, or remove the change.
 
 Map this rule onto existing story intent, theme, beat, decisive moment, visible evidence, and storyboard action/transition fields. It adds no schema field and no fixed duration or shot count.
 
