@@ -2,7 +2,17 @@
 
 Load this reference when a request needs story direction, shot design, or a storyboard. Treat published work and interviews as craft evidence, not as style presets. Translate the useful method into the user's brief and the existing VisualSpec and storyboard fields. Do not reproduce a film's exact shot, dialogue, character, plot, or a recognizable combination of signature choices.
 
-For a product or utility image without narrative intent, use only the checks that improve clarity and hierarchy. Do not invent a story or force a sequence.
+Every image or video must communicate one central idea, truth, or realization, directly or metaphorically. A story here means a complete communicable meaning; it does not require plot or multiple shots. For a product or utility image, the idea may be its promise, use, transformation, or relationship. Do not invent a multi-shot plot when one decisive frame can express it.
+
+## One story at any duration
+
+- State the central meaning in one sentence before composing prompts or shots. Keep one governing idea; supporting details may enrich it but should not compete as separate messages.
+- For a still, choose one decisive, readable moment and visible evidence (gesture, object, relation, light, space, or metaphor) that carries the meaning without depending on unseen events.
+- For video, let the action, change, and ending serve, reveal, or deepen that same meaning. Short duration changes pacing and information density, not the obligation to communicate.
+- Keep metaphor and emotional ambiguity when requested. The viewer need not agree on every interpretation, but should be able to sense what the image/video is saying or asking.
+- Check: can a viewer restate the central meaning in one sentence after seeing the work? If not, simplify competing ideas or make the visual evidence clearer.
+
+Map this rule onto existing story intent, theme, beat, decisive moment, visible evidence, and storyboard action/transition fields. It adds no schema field and no fixed duration or shot count.
 
 ## Shot reasoning
 

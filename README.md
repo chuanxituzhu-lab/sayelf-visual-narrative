@@ -65,7 +65,7 @@ node interfaces/cli/index.mjs compile examples/single-image/input.json
 
 ## Repository status
 
-`v0.8.0` — local-first visual narrative runtime and Visual Narrative Director Skill.
+`v0.9.0` — local-first visual narrative runtime and Visual Narrative Director Skill.
 
 ## License
 
@@ -95,6 +95,10 @@ node interfaces/cli/index.mjs compile examples/single-image/input.json --provide
 - `openai` — compiles to the OpenAI Images API and can generate images when `OPENAI_API_KEY` is present.
 
 The project keeps provider credentials outside VisualSpec and outside repository files.
+
+## v0.9.0 · One story at any duration
+
+Every image and video now has one central meaning, expressed directly or metaphorically. A still carries it in one readable moment; video uses action and change to reveal or deepen it. Commercial and utility images can express a product promise, use, transformation, or relationship without requiring a multi-shot plot. The rule maps to existing VisualSpec fields and adds no schema or fixed shot count.
 
 ## v0.8.0 · Director craft principles
 

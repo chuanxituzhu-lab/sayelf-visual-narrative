@@ -138,3 +138,24 @@
 - **WebUI:** Not required — the task changes Skill reasoning, not the user interface.
 - **Simplest implementation:** Markdown-only reference and entrypoint edits; no dependency or code changes.
 - **Explicitly not building:** Director imitation presets, shot copying, a fixed number of shots, new required prompt fields, film-production management, model calls, or media generation.
+
+## Follow-up change · one story at any duration
+
+- **Real task:** Make the director Skill ensure that every image or video communicates one central idea or truth, explicitly or metaphorically, regardless of duration.
+- **Closest local solutions:** The existing VisualSpec already has story intent, theme, beat, decisive moment, and visible evidence; Dual Output already shares one Narrative Core between an image keyframe and video storyboard. The latest GitHub search returned no precise replacement; prior ecosystem review found concise per-shot purpose structures in `beyondsumi` and director guidance split into reference material in `ai-film-skills`.
+- **Step 0:** Improve — strengthen the meaning rule across all deliverables while reusing existing decision fields and outputs.
+- **Principle profile:** P01, P02, P03, P06, P07, P08, P15, and P16 `mandatory` (scope, plugin boundary, local-first handling, evidence, WebUI decision, public-release/data sovereignty, deterministic validation, and delivery/rollback); P09–P14 and P17 `not_applicable` because no rendering, model, Harness, or workbench change occurs.
+- **Decision:** A still tells one complete story through a readable moment; video uses action and change to reveal or deepen the same central meaning. Product/utility images communicate a promise, use, transformation, or relationship without needing a multi-shot plot.
+- **Measurable difference:** Each image/video plan starts from one sentence of central meaning; every still has visible evidence for it, and every video beat serves, reveals, or deepens it. Duration and shot count remain adaptive.
+- **Success evidence:** Skill instructions make the rule mandatory, cover metaphor and product imagery, and map it to existing VisualSpec/storyboard fields. Quick Skill validation and manifest/path checks pass; no schema or image/story planning behavior changes.
+- **Minimum Core:** Update the two director Skill entrypoints, craft reference, release notes, and decision record; bump Skill to 0.3.0, plugin to 0.6.0, and package/service to 0.9.0.
+- **Plugin boundaries:** No new plugin or capability; visual meaning remains in the Director Skill and no field is added to the Core contract.
+- **Local-first boundary:** The principle is user-provided and stored as public Skill text. No creative prompt, generated media, local asset, or credential is included.
+- **Data classification:** Changed Markdown, package metadata, and service version strings are `Public`; user-supplied project content remains `Unknown` and excluded.
+- **GitHub/public release:** Push only after reviewing the staged diff, checking secret/path leakage, validating Skills and manifests, and confirming the exact public patch.
+- **State/check rule:** No new persisted state. Revisit if an existing VisualSpec field cannot hold the central meaning or examples show forced/ambiguous messaging.
+- **Epistemic labels:** This is a user-stated creative principle and a design rule, not a claim that all viewers interpret a work identically or that a one-sentence reading guarantees quality.
+- **Evolution/rollback:** Revert this change to return to v0.8.0 guidance; the installed Skill stays synchronized with the repository.
+- **WebUI:** Not required — this change updates director reasoning only.
+- **Simplest implementation:** Markdown guidance plus release metadata; reuse existing VisualSpec fields and leave code behavior unchanged.
+- **Explicitly not building:** A new narrative schema, plot requirement for still images, fixed duration/shot count, interpretation scoring, or automatic story generation.
