@@ -22,7 +22,7 @@ export function createRealtimeSession() {
   child.stderr.on('data', (chunk) => publish(session, { type: 'stderr', text: String(chunk) }));
   child.on('error', (error) => publish(session, { type: 'error', text: error.message }));
   child.on('close', (code) => { session.closed = true; publish(session, { type: 'closed', code }); setTimeout(() => sessions.delete(id), 300_000); });
-  write(session, { id: session.nextRequestId++, method: 'initialize', params: { clientInfo: { name: 'sayelf-visual-narrative', version: '0.7.0' }, capabilities: {} } });
+  write(session, { id: session.nextRequestId++, method: 'initialize', params: { clientInfo: { name: 'sayelf-visual-narrative', version: '0.8.0' }, capabilities: {} } });
   write(session, { method: 'initialized', params: {} });
   write(session, { id: session.nextRequestId++, method: 'thread/start', params: { cwd: root } });
   return { id };

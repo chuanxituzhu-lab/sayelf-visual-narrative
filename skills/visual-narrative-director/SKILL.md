@@ -1,6 +1,6 @@
 ---
 name: visual-narrative-director
-description: Turn a creative idea into validated VisualSpec decisions and a provider-ready visual prompt.
+description: Turn a creative idea into validated story, blocking, camera, and continuity decisions, then compile provider-ready image and storyboard prompts.
 ---
 
 # Sayelf Visual Narrative
@@ -16,5 +16,7 @@ Use this workflow for painting, photography, visual storytelling, shot design, i
 5. Call `compile_visual_prompt` after the gates pass. For a sequence, use `run_visual_skill` so image prompts and storyboard shots come from one Narrative Core and remain one-to-one.
 6. For a sequence, call `check_continuity` with the previous shot and revise any product or character drift.
 7. Call `generate_openai_image` only when the user explicitly asks for image generation and the image provider is configured.
+
+For story or shot planning, read [director craft principles](references/director-craft-principles.md). Translate the methods into this user's intent and existing VisualSpec fields. Do not copy a director's exact shots, dialogue, characters, plot, or recognizable signature combination.
 
 Keep the internal VisualSpec JSON hidden unless the user explicitly asks for it. Return the decisions, gate status, and compiled prompt in clear natural language. Never require an OpenAI API key for validation, continuity, or prompt compilation; image generation is an optional provider capability.

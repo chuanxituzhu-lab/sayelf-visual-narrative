@@ -1,10 +1,11 @@
 ---
 name: visual-narrative-director
-description: Turn creative intent into director-led VisualSpec decisions, validate them, and compile provider-ready image prompts.
-version: 0.1.0
+description: Turn creative intent into director-led VisualSpec decisions, validate them, and compile provider-ready image and storyboard prompts.
 ---
 
 # Visual Narrative Director
+
+> Skill version: 0.2.0
 
 ## Principle
 
@@ -24,6 +25,8 @@ Do not jump directly from user intent to a polished prompt. First construct and 
 8. Produce VisualSpec v1.
 9. Compile provider-specific prompt output.
 10. After generation, classify visible failures and mutate the smallest responsible field set.
+
+For story or shot planning, load `skills/visual-narrative-director/references/director-craft-principles.md` and apply only the craft checks that clarify the user's intent. Map them to existing VisualSpec and storyboard fields; do not add a fixed shot count or imitate a named director's recognizable style.
 
 ## Scope
 

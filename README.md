@@ -65,7 +65,7 @@ node interfaces/cli/index.mjs compile examples/single-image/input.json
 
 ## Repository status
 
-`v0.1.0 MVP scaffold` — architecture frozen, implementation beginning.
+`v0.8.0` — local-first visual narrative runtime and Visual Narrative Director Skill.
 
 ## License
 
@@ -95,6 +95,10 @@ node interfaces/cli/index.mjs compile examples/single-image/input.json --provide
 - `openai` — compiles to the OpenAI Images API and can generate images when `OPENAI_API_KEY` is present.
 
 The project keeps provider credentials outside VisualSpec and outside repository files.
+
+## v0.8.0 · Director craft principles
+
+The Visual Narrative Director Skill now connects story purpose, visible evidence, audience point of view, spatial blocking, motivated camera/light, and sequence rhythm. The methods are distilled from published director interviews and film-craft sources, mapped to existing VisualSpec fields, and loaded only when story or shot planning needs them. They are not director-style presets.
 
 ## v0.7.0 · Clean Agent-style workbench
 

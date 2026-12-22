@@ -114,3 +114,27 @@
 - **WebUI:** Required — the requested deliverable is the customer-facing workbench.
 - **Simplest implementation:** Existing HTML/CSS/browser JavaScript and native disclosure controls; no dependency or framework change.
 - **Explicitly not building:** A chat-history database, new project model, white-theme redesign, new generation capability, provider setup wizard, or public release.
+
+## Follow-up change · director craft principles
+
+- **Real task:** Enrich the reusable Visual Narrative Director Skill with transferable methods distilled from acclaimed directors' interviews and works so each image or shot decision better connects story intent, audience attention, performance, space, camera, and rhythm.
+- **Closest local capability:** Root `SKILL.md` and `skills/visual-narrative-director/SKILL.md` already define decisive moments, visible evidence, blocking, eyeline, camera, continuity, and quality gates. Existing plugins keep their own visual language. The missing piece is a compact decision method that connects these fields and adapts them to non-story images.
+- **Closest open-source patterns:** GitHub `beyondtahir/beyondsumi` uses a concise per-shot card (purpose, framing, acting, camera, sound); `62656456/ai-film-skills` separates task instructions and supporting references; `MatsuriMW/aigc-skills-and-agents` offers a larger cinematic-director framework. Reuse the small per-shot rationale and progressive disclosure; do not import the larger workflow, style presets, or production assumptions.
+- **Research basis:** Hitchcock's first-person Sight and Sound essay on directing audience attention and visual detail; Kurosawa's storyboard method as presented by Pera Museum; Bong Joon-ho's spatial blocking and production-design discussion in RogerEbert.com/Variety; Wong Kar-wai's first-person BFI interview about visualization, adaptation, time, and place; BAFTA's Nolan interview on point of view and visual suspense; ASC craft guidance on camera placement, blocking, geography, and motivated movement.
+- **Step 0:** Improve — preserve current VisualSpec and gates, add evidence-backed shot reasoning and an optional reference; the existing schema and runtime remain sufficient.
+- **Execution Verdict:** GO — sources and local extension points are identified, and the change is documentation-only with public sources and no user data.
+- **Principle profile:** P01, P06, P08, and P16 `mandatory`; P03 `not_applicable` because no product data flow changes; P07, P12, P15, and P17 `not_applicable` because no interface, media rendering, code, or workbench structure changes.
+- **Measurable difference:** For story and storyboard work, the director can justify each retained shot through a concise chain of narrative purpose → visible evidence → audience point of view/information → blocking and spatial geography → motivated camera/light → rhythm or transition. Apply only relevant checks to single product/utility images; preserve adaptive shot counts and existing VisualSpec fields.
+- **Success evidence:** Research links are recorded in the reference; the Skill entrypoints link to it only for shot/story direction; Skill validation and manual review cover a utility image, a single decisive story frame, and a multi-space sequence. No named-director style imitation or new schema fields are introduced.
+- **Minimum Core:** Add one focused `director-craft-principles` reference and link it from the two existing director Skill entrypoints. Update Skill and package version notes only.
+- **Plugin boundaries:** No runtime, provider, API/MCP, VisualSpec, prompt schema, registered example Skill, or shot-planner changes.
+- **Local-first boundary:** Only public research and public source text enter the repository; no prompts, media, credentials, or other local user data are used.
+- **Data classification:** Skill text, decision record, and source links are `Public`; user creative material remains `Unknown` and outside this change.
+- **GitHub/public release:** Publish the public Skill/reference/docs change after reviewing the staged diff and checking all linked references. Existing authorization permits direct push during Work mode.
+- **External transfer:** Public Skill documentation and citations go to the named public GitHub repository; no user content or local files are included.
+- **State/check rule:** No background process or new persistence. Revisit the guidance if source links break, the VisualSpec fields change, or repeated use shows the checklist forcing irrelevant detail.
+- **Epistemic labels:** Director statements and published works are sourced observations; the extracted guidance is an inference and a design recommendation, not a universal law or guarantee of quality.
+- **Evolution/rollback:** Bump the Skill to 0.2.0, plugin manifest to 0.5.0, and package to 0.8.0. Revert the reference, entrypoint links, release notes, and BDR section to restore the previous behavior; keep the installed local Skill synchronized with the repository.
+- **WebUI:** Not required — the task changes Skill reasoning, not the user interface.
+- **Simplest implementation:** Markdown-only reference and entrypoint edits; no dependency or code changes.
+- **Explicitly not building:** Director imitation presets, shot copying, a fixed number of shots, new required prompt fields, film-production management, model calls, or media generation.
